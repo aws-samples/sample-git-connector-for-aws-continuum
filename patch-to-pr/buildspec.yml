@@ -1,0 +1,9 @@
+version: 0.2
+
+phases:
+  build:
+    commands:
+      - git --version
+      - python3 --version
+      - test -n "$PATCH_KEY" || { echo "PATCH_KEY not set"; exit 1; }
+      - python3 patch_to_pr.py

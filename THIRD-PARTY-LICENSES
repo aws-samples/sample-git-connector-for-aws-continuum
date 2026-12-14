@@ -1,0 +1,37 @@
+This repository does not include (vendor) any third-party source code.
+
+The following third-party packages are installed at run time or used only by
+optional local tooling. They are not distributed with this repository.
+
+-------------------------------------------------------------------------------
+Run time (installed by patch-to-pr/buildspec-sync.yml in AWS CodeBuild)
+-------------------------------------------------------------------------------
+
+boto3 1.44.21
+  https://github.com/boto/boto3
+  License: Apache License 2.0
+
+Dependencies that pip installs with boto3 1.44.21:
+  botocore         https://github.com/boto/botocore          Apache License 2.0
+  s3transfer       https://github.com/boto/s3transfer        Apache License 2.0
+  jmespath         https://github.com/jmespath/jmespath.py   MIT License
+  python-dateutil  https://github.com/dateutil/dateutil      BSD 3-Clause License
+  six              https://github.com/benjaminp/six          MIT License
+  urllib3          https://github.com/urllib3/urllib3        MIT License
+
+-------------------------------------------------------------------------------
+Optional local tooling (scripts/local_e2e.py, scripts/redeliver_patches.py,
+scripts/setup_continuum.py, cfn-lint check described in README.md)
+-------------------------------------------------------------------------------
+
+boto3
+  https://github.com/boto/boto3
+  License: Apache License 2.0
+
+moto
+  https://github.com/getmoto/moto
+  License: Apache License 2.0
+
+cfn-lint
+  https://github.com/aws-cloudformation/cfn-lint
+  License: MIT No Attribution (MIT-0)

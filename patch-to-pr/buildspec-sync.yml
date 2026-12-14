@@ -1,0 +1,11 @@
+version: 0.2
+
+phases:
+  install:
+    commands:
+      # The image's boto3 may predate the Continuum API
+      - pip3 install -q boto3==1.44.21
+  build:
+    commands:
+      - git --version
+      - python3 repo_sync.py

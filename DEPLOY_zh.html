@@ -1,0 +1,882 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Git connector for AWS Continuum 部署指南：按 Gitee 或云效 Codeup 用 3 条命令完成安装、仓库登记与结果验证。">
+  <title>Git connector for AWS Continuum · 部署指南</title>
+  <style>
+    :root {
+      --ink: #172630;
+      --muted: #5a6a74;
+      --canvas: #f4f6f8;
+      --surface: #fff;
+      --soft: #f8fafb;
+      --line: #dbe3e8;
+      --navy: #0f2530;
+      --orange: #ec7211;
+      --orange-soft: #fff4ea;
+      --blue: #0a7ea4;
+      --blue-soft: #eaf6fb;
+      --green: #16734a;
+      --green-soft: #edf8f1;
+      --amber: #8a5600;
+      --amber-soft: #fff8e6;
+      --red: #a52b25;
+      --red-soft: #fff1ef;
+      --code-bg: #0f1f28;
+      --code-ink: #e6eef2;
+      --radius: 12px;
+      --sidebar: 260px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font: 15px/1.75 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--blue); text-underline-offset: 3px; }
+    h1, h2, h3, h4, p { margin-top: 0; }
+    h1 { font-size: clamp(28px, 4vw, 42px); line-height: 1.25; margin-bottom: 14px; letter-spacing: -.02em; }
+    h2 { font-size: 23px; line-height: 1.35; margin-bottom: 6px; }
+    h3 { font-size: 17px; margin: 26px 0 10px; }
+    h4 { font-size: 15px; margin: 18px 0 8px; }
+    p { margin-bottom: 12px; }
+    code, pre { font-family: "SFMono-Regular", Menlo, Consolas, monospace; }
+    :not(pre) > code {
+      padding: 1px 6px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--soft);
+      font-size: .88em;
+      word-break: break-word;
+    }
+    :focus-visible { outline: 3px solid #2596c7; outline-offset: 2px; }
+
+    /* ---------- top bar ---------- */
+    .topbar {
+      position: sticky; top: 0; z-index: 50;
+      background: var(--navy); color: #fff;
+      border-bottom: 1px solid rgba(255,255,255,.1);
+    }
+    .topbar-inner {
+      display: flex; align-items: center; gap: 18px;
+      max-width: 1360px; margin: 0 auto; padding: 12px 24px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; margin-right: auto; }
+    .brand-mark {
+      display: grid; place-items: center; width: 36px; height: 36px;
+      border-radius: 9px; background: var(--orange); font-weight: 800; font-size: 14px;
+    }
+    .brand-title { font-weight: 700; line-height: 1.2; }
+    .brand-sub { font-size: 12px; color: #a9bcc6; }
+    .switch { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #c9d7de; }
+    .switch-group { display: inline-flex; padding: 3px; border-radius: 9px; background: rgba(255,255,255,.1); }
+    .switch-group button {
+      border: 0; border-radius: 7px; padding: 6px 14px;
+      background: transparent; color: #dce7ec; font: inherit; font-weight: 600; cursor: pointer;
+    }
+    .switch-group button[aria-pressed="true"] { background: #fff; color: var(--navy); }
+    .lang-link { margin-left: 14px; padding: 5px 11px; border: 1px solid rgba(255,255,255,.3); border-radius: 7px; color: #fff; font-size: 13px; text-decoration: none; }
+    .lang-link:hover { background: rgba(255,255,255,.1); color: #fff; }
+    .progress-track { height: 3px; background: rgba(255,255,255,.08); }
+    .progress-bar { height: 100%; width: 0; background: var(--orange); transition: width .3s; }
+
+    /* ---------- layout ---------- */
+    .shell {
+      display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr);
+      gap: 32px; max-width: 1360px; margin: 0 auto; padding: 28px 24px 80px;
+    }
+    .sidebar { position: sticky; top: 84px; align-self: start; max-height: calc(100vh - 100px); overflow: auto; }
+    .toc-progress { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin: 0 4px 10px; }
+    .toc-phase { margin: 18px 4px 6px; font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .04em; }
+    .toc { list-style: none; margin: 0; padding: 0; }
+    .toc a {
+      display: flex; align-items: center; gap: 10px;
+      padding: 6px 10px; border-radius: 8px;
+      color: var(--ink); text-decoration: none; font-size: 14px;
+    }
+    .toc a:hover { background: #e9eef1; }
+    .toc a.active { background: #fff; box-shadow: 0 1px 0 var(--line), 0 0 0 1px var(--line); font-weight: 600; }
+    .toc .num {
+      display: grid; place-items: center; flex: none; width: 22px; height: 22px;
+      border-radius: 50%; border: 1px solid var(--line); background: #fff;
+      font-size: 12px; font-weight: 700; color: var(--muted);
+    }
+    .toc a.done .num { background: var(--green); border-color: var(--green); color: #fff; }
+    .toc a.done .num::before { content: "✓"; }
+    .toc a.done .num span { display: none; }
+    .content { min-width: 0; max-width: 920px; }
+
+    /* ---------- hero ---------- */
+    .hero {
+      padding: 32px 34px; border-radius: var(--radius);
+      background: linear-gradient(135deg, #0f2530 0%, #173b48 100%); color: #fff;
+    }
+    .hero .eyebrow { color: #f6a05a; font-size: 13px; font-weight: 700; letter-spacing: .06em; margin-bottom: 8px; }
+    .hero p { color: #cfdde3; max-width: 680px; }
+    .picker { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 6px 0 4px; max-width: 760px; }
+    .picker button {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 16px;
+      border: 2px solid rgba(255,255,255,.22); border-radius: 10px; background: rgba(255,255,255,.04);
+      color: #fff; font: inherit; text-align: left; cursor: pointer;
+    }
+    .picker button strong { font-size: 17px; }
+    .picker button span { font-size: 12px; color: #b6c8d0; }
+    .picker button[aria-pressed="true"] { border-color: var(--orange); background: rgba(236,114,17,.16); }
+    .picker button[aria-pressed="true"] strong::before { content: "✓ "; color: var(--orange); }
+    .hero-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 22px; }
+    .stat { padding: 12px 14px; border-radius: 10px; background: rgba(255,255,255,.08); }
+    .stat strong { display: block; font-size: 18px; }
+    .stat span { font-size: 13px; color: #b6c8d0; }
+
+    /* ---------- flow ---------- */
+    .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 18px 0 8px; }
+    .flow-node {
+      position: relative; padding: 12px; border: 1px solid var(--line); border-radius: 10px;
+      background: #fff; font-size: 13px; color: var(--muted);
+    }
+    .flow-node strong { display: block; color: var(--ink); font-size: 14px; margin-bottom: 2px; }
+    .flow-node:not(:last-child)::after {
+      content: "→"; position: absolute; right: -10px; top: 50%; transform: translate(50%, -50%);
+      color: var(--orange); font-weight: 700; z-index: 1;
+    }
+
+    /* ---------- cards / sections ---------- */
+    .card {
+      margin-top: 22px; padding: 26px 30px; border: 1px solid var(--line);
+      border-radius: var(--radius); background: var(--surface);
+    }
+    .phase-title {
+      display: flex; align-items: center; gap: 10px;
+      margin: 46px 0 0; font-size: 13px; font-weight: 700; color: var(--orange); letter-spacing: .06em;
+    }
+    .phase-title::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+    .step-head { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 14px; }
+    .step-index {
+      display: grid; place-items: center; flex: none; width: 38px; height: 38px;
+      border-radius: 10px; background: var(--navy); color: #fff; font-weight: 800;
+    }
+    .step-head .lead { color: var(--muted); margin: 0; }
+    .step-meta { margin-left: auto; flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+    .badge {
+      display: inline-block; padding: 2px 9px; border-radius: 99px;
+      background: var(--soft); border: 1px solid var(--line); font-size: 12px; color: var(--muted); white-space: nowrap;
+    }
+    .badge.platform { background: var(--blue-soft); border-color: #bfe1ee; color: var(--blue); }
+    .done-btn {
+      border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px;
+      background: #fff; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap;
+    }
+    .done-btn[aria-pressed="true"] { background: var(--green-soft); border-color: #b5dfc6; color: var(--green); font-weight: 600; }
+
+    /* ---------- lists / tables ---------- */
+    ol.steps { padding-left: 22px; margin: 0 0 12px; }
+    ol.steps > li { margin-bottom: 6px; }
+    ol.steps > li::marker { font-weight: 700; color: var(--muted); }
+    .table-wrap { overflow-x: auto; margin: 10px 0 14px; border: 1px solid var(--line); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 9px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+    th { background: var(--soft); font-weight: 600; white-space: nowrap; }
+    tr:last-child td { border-bottom: 0; }
+    .checklist { list-style: none; padding: 0; margin: 0 0 8px; }
+    .checklist li { margin-bottom: 8px; }
+    .checklist label {
+      display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px;
+      border: 1px solid var(--line); border-radius: 9px; background: var(--soft); cursor: pointer;
+    }
+    .checklist input { margin-top: 6px; width: 16px; height: 16px; accent-color: var(--green); flex: none; }
+    .checklist input:checked + span { color: var(--muted); }
+
+    /* ---------- callouts ---------- */
+    .note {
+      margin: 14px 0; padding: 12px 16px; border-radius: 9px; border-left: 4px solid var(--blue);
+      background: var(--blue-soft); font-size: 14px;
+    }
+    .note p:last-child, .note ul:last-child { margin-bottom: 0; }
+    .note ul { padding-left: 20px; margin: 6px 0; }
+    .note strong:first-child { display: block; margin-bottom: 2px; }
+    .note.warn { border-color: #d99a1e; background: var(--amber-soft); }
+    .note.danger { border-color: var(--red); background: var(--red-soft); }
+    .note.ok { border-color: var(--green); background: var(--green-soft); }
+    .note.tip { border-color: var(--orange); background: var(--orange-soft); }
+
+    /* ---------- code ---------- */
+    .code { position: relative; margin: 10px 0 14px; }
+    .code-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    pre {
+      margin: 0; padding: 14px 16px; overflow-x: auto;
+      border-radius: 9px; background: var(--code-bg); color: var(--code-ink);
+      font-size: 13px; line-height: 1.6;
+    }
+    pre.output { background: #f1f4f6; color: #31434d; border: 1px dashed #c6d2d9; }
+    pre .ph { color: #ffb26b; }
+    pre.output .ph { color: var(--orange); }
+    pre .c { color: #7f98a5; }
+    .copy {
+      position: absolute; top: 8px; right: 8px;
+      border: 1px solid rgba(255,255,255,.18); border-radius: 6px; padding: 2px 9px;
+      background: rgba(255,255,255,.08); color: #cfdde3; font-size: 12px; cursor: pointer;
+    }
+    .copy:hover { background: rgba(255,255,255,.18); }
+    .code-label + pre + .copy, .code:has(.code-label) .copy { top: 31px; }
+
+    /* ---------- values card ---------- */
+    .values td:first-child { font-weight: 600; white-space: nowrap; }
+
+    /* ---------- platform visibility ---------- */
+    body[data-platform="gitee"] [data-only="codeup"],
+    body[data-platform="codeup"] [data-only="gitee"] { display: none !important; }
+
+    .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+    .compare > div { padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); font-size: 14px; }
+    .compare h4 { margin-top: 0; }
+    .compare ul { margin: 0; padding-left: 18px; }
+
+    footer { margin-top: 40px; color: var(--muted); font-size: 13px; }
+
+    @media (max-width: 980px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .flow { grid-template-columns: 1fr; }
+      .flow-node:not(:last-child)::after { content: "↓"; right: 50%; top: auto; bottom: -14px; transform: translateX(50%); }
+      .hero-stats, .compare, .picker { grid-template-columns: 1fr; }
+      .brand-sub { display: none; }
+    }
+    @media (max-width: 640px) {
+      .card { padding: 20px 18px; }
+      .step-head { flex-wrap: wrap; }
+      .step-meta { margin-left: 52px; flex-direction: row; }
+      .switch > span { display: none; }
+    }
+    @media print {
+      .topbar, .sidebar, .copy, .done-btn { display: none !important; }
+      .shell { display: block; padding: 0; }
+      .card { break-inside: avoid-page; border-color: #ccc; }
+      pre { white-space: pre-wrap; background: #f4f4f4; color: #111; }
+      pre .ph { color: #b84d0b; }
+      .hero { background: none; color: #000; border: 1px solid #ccc; }
+      .hero p, .stat span { color: #333; }
+    }
+  </style>
+</head>
+<body data-platform="gitee">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">GC</div>
+        <div>
+          <div class="brand-title">Git connector for AWS Continuum</div>
+          <div class="brand-sub">部署指南</div>
+        </div>
+      </div>
+      <div class="switch">
+        <span>我的代码平台</span>
+        <div class="switch-group" role="group" aria-label="选择代码平台">
+          <button type="button" data-set-platform="gitee" aria-pressed="true">Gitee</button>
+          <button type="button" data-set-platform="codeup" aria-pressed="false">云效 Codeup</button>
+        </div>
+      </div>
+      <a class="lang-link" href="DEPLOY.html" hreflang="en" lang="en">English</a>
+    </div>
+    <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+  </header>
+
+  <div class="shell">
+    <aside class="sidebar" aria-label="目录">
+      <div class="toc-progress"><span>配置进度</span><span id="progressText">0 / 5</span></div>
+      <nav>
+        <div class="toc-phase">概览</div>
+        <ul class="toc">
+          <li><a href="#overview"><span class="num"><span>·</span></span>方案与流程</a></li>
+        </ul>
+        <div class="toc-phase">配置步骤</div>
+        <ul class="toc">
+          <li><a href="#s1" data-step-link="s1"><span class="num"><span>1</span></span>确认条件、准备令牌</a></li>
+          <li><a href="#s2" data-step-link="s2"><span class="num"><span>2</span></span>一条命令完成安装</a></li>
+          <li><a href="#s3" data-step-link="s3"><span class="num"><span>3</span></span>确认邮件订阅</a></li>
+          <li><a href="#s4" data-step-link="s4"><span class="num"><span>4</span></span>登记仓库并扫描</a></li>
+          <li><a href="#s5" data-step-link="s5"><span class="num"><span>5</span></span>查看结果</a></li>
+        </ul>
+        <div class="toc-phase">运维</div>
+        <ul class="toc">
+          <li><a href="#daily"><span class="num"><span>·</span></span>日常使用</a></li>
+          <li><a href="#faq"><span class="num"><span>·</span></span>常见问题</a></li>
+          <li><a href="#cleanup"><span class="num"><span>·</span></span>清理与卸载</a></li>
+          <li><a href="#appendix"><span class="num"><span>·</span></span>附录</a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <main class="content">
+
+      <!-- ================= 概览 ================= -->
+      <section class="hero" id="overview">
+        <div class="eyebrow">DEPLOYMENT GUIDE</div>
+        <h1>Git connector for AWS Continuum 部署指南</h1>
+        <p>5 个步骤、3 条命令，把 <strong data-only="gitee">Gitee</strong><strong data-only="codeup">云效 Codeup</strong> 上的代码仓库接入 AWS Continuum 漏洞扫描。先选你的代码平台，下面的步骤、命令和排错会切换成对应平台的内容。</p>
+        <div class="picker" role="group" aria-label="选择代码平台">
+          <button type="button" data-set-platform="gitee" aria-pressed="true"><strong>Gitee</strong><span>gitee.com · 自动创建 PR</span></button>
+          <button type="button" data-set-platform="codeup" aria-pressed="false"><strong>云效 Codeup</strong><span>codeup.aliyun.com / *.devops.aliyuncs.com · 自动创建 MR</span></button>
+        </div>
+        <div class="hero-stats">
+          <div class="stat"><strong>约 35 分钟</strong><span>动手约 15 分钟，其余是等待扫描</span></div>
+          <div class="stat"><strong>us-east-1 / us-west-2</strong><span>Continuum 目前仅这两个 Region</span></div>
+          <div class="stat"><strong>只建分支，不合并</strong><span>是否采纳补丁由人决定</span></div>
+        </div>
+      </section>
+
+      <div class="flow" aria-label="工作流程">
+        <div class="flow-node"><strong>定时拉取</strong>CodeBuild 从代码平台 clone 最新代码</div>
+        <div class="flow-node"><strong>上传 S3</strong>代码有变化才上传并触发扫描</div>
+        <div class="flow-node"><strong>Continuum 扫描</strong>验证漏洞，生成补丁和回归测试</div>
+        <div class="flow-node"><strong>补丁回写</strong>安全检查后推送 <code>continuum/&lt;issueId&gt;</code> 分支</div>
+        <div class="flow-node"><strong data-only="gitee">自动建 PR + 通知</strong><strong data-only="codeup">自动建 MR + 通知</strong>邮件 / 群机器人提醒评审</div>
+      </div>
+
+      <div class="note" style="margin-top:22px">
+        <strong>阅读约定</strong>
+        命令中 <span style="color:var(--orange);font-family:monospace">橙色</span> 的部分需要替换成你自己的值，都在仓库根目录 <code>sample-git-connector-for-aws-continuum/</code> 下执行。示例使用默认部署名称 <code>continuum-connector</code> 和 Region <code>us-east-1</code>。ExternalId、桶名、EnvironmentId 等由脚本自动生成和回填，不用手工抄写。
+      </div>
+
+      <div class="phase-title">配置步骤</div>
+
+      <!-- ================= 1 ================= -->
+      <section class="card step" id="s1" data-step="s1">
+        <div class="step-head">
+          <div class="step-index">1</div>
+          <div><h2>确认条件、准备令牌</h2><p class="lead">逐项打勾，再在代码平台生成令牌。有一项不满足，先解决再往下做。</p></div>
+          <div class="step-meta"><span class="badge">约 10 分钟</span><button class="done-btn" type="button" data-done="s1" aria-pressed="false">标记完成</button></div>
+        </div>
+
+        <h3>1.1 开始前确认</h3>
+        <ul class="checklist">
+          <li><label><input type="checkbox" data-check="aws"><span>有一个 <strong>AWS Global 账号</strong>（不是中国区），能用<strong>管理员权限</strong>登录。</span></label></li>
+          <li><label><input type="checkbox" data-check="region"><span>部署 Region 选 <strong>us-east-1（弗吉尼亚北部）</strong>或 <strong>us-west-2（俄勒冈）</strong>。</span></label></li>
+          <li><label><input type="checkbox" data-check="private"><span>要扫描的仓库是<strong>私有</strong>的。补丁会暴露它修复的漏洞，所以公开仓库、企业内或组织内公开的仓库在登记时会被拒绝，也不会回写。</span></label></li>
+          <li data-only="gitee"><label><input type="checkbox" data-check="gitee-net"><span>Gitee 有公网地址（gitee.com 满足）。只能在内网访问的私有化部署不支持。</span></label></li>
+          <li data-only="gitee"><label><input type="checkbox" data-check="gitee-perm"><span>Gitee 账号对目标仓库有<strong>读代码、推分支、建 PR</strong> 的权限。</span></label></li>
+          <li data-only="codeup"><label><input type="checkbox" data-check="codeup-role"><span>你在云效组织中是目标仓库的<strong>开发者</strong>或以上角色（能推分支、建 MR）。</span></label></li>
+          <li data-only="codeup"><label><input type="checkbox" data-check="codeup-ip"><span>组织开了 <strong>IP 白名单</strong>时，第 2 步“固定出口 IP”一问回答 <code>y</code>，再把脚本输出的 <code>EgressIp</code> 加进白名单。不开这个选项，CodeBuild 出口 IP 不固定，clone 会报 403。</span></label></li>
+          <li data-only="codeup"><label><input type="checkbox" data-check="codeup-push"><span>仓库 → 设置 → <strong>推送规则</strong>没有校验提交邮箱。补丁提交作者是 <code>AWS Continuum Bot &lt;continuum-bot@noreply.local&gt;</code>。</span></label></li>
+        </ul>
+
+        <div data-only="gitee">
+          <h3>1.2 生成 Gitee 私人令牌</h3>
+          <ol class="steps">
+            <li>登录 gitee.com → 右上角头像 → <strong>设置</strong> → 左侧 <strong>私人令牌</strong> → <strong>生成新令牌</strong>。</li>
+            <li>描述填 <code>aws-continuum</code>；权限至少勾选 <strong>projects</strong>（仓库读写）和 <strong>pull_requests</strong>（创建 PR）。不要勾删除、管理类权限。</li>
+            <li>生成后<strong>立即复制保存</strong>，令牌只显示一次。</li>
+            <li>记下 <strong>Gitee 用户名</strong>：个人主页 <code>https://gitee.com/&lt;用户名&gt;</code> 中的那段。</li>
+          </ol>
+          <div class="note warn">
+            <strong>用户名必须是真实用户名</strong>
+            不能填 <code>oauth2</code>，否则 clone 会报 <code>Authentication failed</code>。脚本也会拒绝 <code>oauth2</code>。
+          </div>
+        </div>
+
+        <div data-only="codeup">
+          <h3>1.2 找到仓库的克隆地址</h3>
+          <p>仓库页点 <strong>克隆/下载 → HTTPS</strong>，复制以 <code>.git</code> 结尾的地址。云效有两种域名，脚本都能识别：</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>版本</th><th>克隆地址示例</th></tr></thead>
+              <tbody>
+                <tr><td>新版云效（按 Region 分配域名）</td><td><code>https://&lt;组织&gt;-cn-shanghai.devops.aliyuncs.com/codeup/&lt;代码组&gt;/&lt;仓库&gt;.git</code></td></tr>
+                <tr><td>旧版中心域名</td><td><code>https://codeup.aliyun.com/&lt;组织ID&gt;/&lt;仓库&gt;.git</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>1.3 找到登录账号</h3>
+          <p>云效右上角头像 → <strong>个人设置</strong> → 左侧 <strong>个人信息</strong>，页面上的“<strong>登录账号</strong>”就是 git 用户名，形如 <code>abcd1234_myorg</code>。不要填页面顶部的昵称（如 <code>root</code>）或地址里的代码组名。</p>
+
+          <h3>1.4 生成个人访问令牌</h3>
+          <p>云效 → 头像 → <strong>个人设置</strong> → <strong>个人访问令牌</strong> → <strong>新建访问令牌</strong>（<a href="https://help.aliyun.com/zh/yunxiao/user-guide/personal-access-token" target="_blank" rel="noopener">官方说明</a>）：</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>字段</th><th>填写</th></tr></thead>
+              <tbody>
+                <tr><td>令牌名称</td><td><code>aws-continuum</code></td></tr>
+                <tr><td>到期时间</td><td>能覆盖使用周期的最短时间，不要选永久</td></tr>
+                <tr><td>权限</td><td><strong>代码管理 → 代码仓库：读写</strong>和<strong>合并请求：读写</strong>。其他模块保持不可访问</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>请用个人访问令牌，不要用账号密码：回写时还会用令牌调用云效 OpenAPI。确认不了仓库是私有的就不会回写；缺“合并请求”权限时仍会推分支，并通知你手动建 MR。</p>
+        </div>
+
+        <h3><span data-only="gitee">1.3</span><span data-only="codeup">1.5</span> 选一个执行命令的地方</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>方式</th><th>准备工作</th></tr></thead>
+            <tbody>
+              <tr><td><strong>AWS CloudShell</strong>（推荐）</td><td>AWS 控制台切到 us-east-1 → 顶部工具栏点 CloudShell 图标 → 然后执行下面的命令。AWS CLI、git、zip、Python 都已自带，不用另外登录</td></tr>
+              <tr><td>本机（macOS / Linux / WSL）</td><td>装好 AWS CLI v2、git、zip、Python 3；用 <code>aws configure</code> 或 <code>aws configure sso</code> 登录，然后执行下面的命令</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code"><div class="code-label">下载代码并进入目录</div><pre><code>git clone https://github.com/aws-samples/sample-git-connector-for-aws-continuum.git &amp;&amp; cd sample-git-connector-for-aws-continuum</code></pre></div>
+        <div class="note warn">令牌等同于密码，不要发在聊天群或邮件里。第 2 步脚本会提示你粘贴，直接存进 AWS Secrets Manager。</div>
+      </section>
+
+      <!-- ================= 2 ================= -->
+      <div class="note tip" data-only="codeup">
+        <strong>已经按 Gitee 部署过一套？跳过第 2、3 步</strong>
+        <p>只需把 Codeup 凭证追加进去（原有的 <code>gitee</code> 配置会保留），然后直接做第 4 步：</p>
+        <div class="code"><pre><code>scripts/set-credentials.sh codeup <span class="ph">&lt;登录账号&gt;</span> \
+  --check <span class="ph">&lt;仓库克隆地址，.git 结尾&gt;</span>
+<span class="c"># 提示时粘贴个人访问令牌；--check 验证不通过时不会保存</span></code></pre></div>
+        <p>一个环境每次扫描会扫所有已登记仓库（默认最多 10 个）。只想测 Codeup，先把 Gitee 仓库移出（桶开了版本控制，可恢复；<code>code/</code> 下的旧版本默认保留 30 天）：</p>
+        <div class="code"><pre><code>BUCKET=$(aws cloudformation describe-stacks --stack-name continuum-connector --region us-east-1 \
+  --query "Stacks[0].Outputs[?OutputKey=='BucketName'].OutputValue" --output text)
+aws s3 rm s3://$BUCKET/meta/<span class="ph">&lt;gitee仓库名&gt;</span>.json --region us-east-1
+aws s3 rm s3://$BUCKET/code/<span class="ph">&lt;gitee仓库名&gt;</span>.zip  --region us-east-1
+aws s3 rm s3://$BUCKET/context/<span class="ph">&lt;gitee仓库名&gt;</span>/ --recursive --region us-east-1</code></pre></div>
+      </div>
+
+      <section class="card step" id="s2" data-step="s2">
+        <div class="step-head">
+          <div class="step-index">2</div>
+          <div><h2>一条命令完成安装</h2><p class="lead">回答几个问题，脚本完成部署、写入凭证、创建 Continuum 环境和启用定时拉取。</p></div>
+          <div class="step-meta"><span class="badge">约 8 分钟</span><button class="done-btn" type="button" data-done="s2" aria-pressed="false">标记完成</button></div>
+        </div>
+        <div class="code"><pre><code>scripts/install.sh</code></pre></div>
+        <p>脚本的提示是英文，依次回答下面的问题，直接回车使用方括号里的默认值：</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>提问</th><th>填什么</th></tr></thead>
+            <tbody>
+              <tr><td>Region</td><td><code>us-east-1</code> 或 <code>us-west-2</code></td></tr>
+              <tr><td><code>Deployment name</code>（部署名称）</td><td>默认 <code>continuum-connector</code>。同一账号部署多套时换一个名字</td></tr>
+              <tr><td><code>Email address for notifications</code>（接收通知的邮箱）</td><td>你的邮箱</td></tr>
+              <tr><td><code>How often to pull and scan</code>（扫描频率）</td><td>1 每天北京时间 02:00（默认）、2 每周一、3 每 12 小时、4 不定时（自己运行 repo-sync，<code>--scan-now</code> 仍可用）</td></tr>
+              <tr><td><code>Create a fixed outbound IP? y/N</code>（是否创建固定出口 IP）</td><td>只有代码平台开了 IP 白名单才填 <code>y</code>（会多一个按小时计费的 NAT 网关）；否则直接回车</td></tr>
+              <tr><td><code>Continue?</code>（继续？）</td><td>核对账号和 Region 后回车</td></tr>
+              <tr data-only="gitee"><td><code>Code platform</code>（选择代码平台）</td><td><code>1</code>（Gitee）</td></tr>
+              <tr data-only="codeup"><td><code>Code platform</code>（选择代码平台）</td><td><code>2</code>（云效 Codeup）</td></tr>
+              <tr data-only="gitee"><td><code>Gitee username</code>（Gitee 用户名）</td><td>第 1.2 步的 Gitee 用户名</td></tr>
+              <tr data-only="codeup"><td><code>Login account</code>（登录账号）</td><td>第 1.3 步的登录账号（不是代码组名）</td></tr>
+              <tr><td><code>HTTPS clone URL of a repository to verify the credentials</code>（验证用的仓库地址）</td><td>填一个要扫描的仓库的 HTTPS <strong>克隆地址</strong>（<code>.git</code> 结尾），脚本先验证令牌能读取它，最多等 30 秒；可留空跳过</td></tr>
+              <tr data-only="gitee"><td><code>Paste the gitee token</code>（令牌）</td><td>粘贴私人令牌（输入时不显示）</td></tr>
+              <tr data-only="codeup"><td><code>Paste the codeup token</code>（令牌）</td><td>粘贴个人访问令牌（输入时不显示）</td></tr>
+              <tr><td><code>Add another platform?</code>（还要添加另一个平台吗？）</td><td>回车跳过</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>之后脚本自动执行 4 个阶段，并在最后显示结果：</p>
+        <div class="code"><pre class="output"><code>&gt;&gt; [1/4] Deploying AWS resources (3-5 minutes)
+&gt;&gt; [2/4] Code platform credentials
+&gt;&gt; [3/4] Continuum integration and environment
+Created S3 integration: 01a2...
+Created environment: 01a2000000000000000000000000e0e1
+(Creating an environment starts a scan. There is no code yet, so that scan fails; this is expected)
+&gt;&gt; [4/4] Enabling the scheduled pull
+========================================================
+ Installation complete
+   BucketName      continuum-connector-123456789012-us-east-1
+   EnvironmentId   01a2000000000000000000000000e0e1
+========================================================</code></pre></div>
+        <div class="note ok">
+          <strong>中途失败可以直接重跑</strong>
+          脚本会复用已经建好的资源，不会重复创建。看最后一行 <code>Error: …</code> 修好问题后，再执行一次 <code>scripts/install.sh</code>。第二次起直接复用 <code>params.env</code>，不再问部署参数；仍会请你确认（加 <code>-y</code> 跳过），没有凭证时也会提示输入。
+        </div>
+        <div class="note">
+          <strong>补充说明</strong>
+          <ul>
+            <li>环境创建后 Continuum 会立刻扫描一次。此时还没有代码，这次扫描会失败，属正常现象。</li>
+            <li>项目构建要访问私有依赖源（公司 Maven / npm 私服）：首次安装时加 <code>--allowed-domain maven.example.com</code>，可重复。</li>
+            <li>CloudFormation 部署失败：控制台 → <strong>CloudFormation</strong> → 选中 stack → <strong>事件</strong>，找第一条红色 <code>CREATE_FAILED</code> 的状态原因。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ================= 3 ================= -->
+      <section class="card step" id="s3" data-step="s3">
+        <div class="step-head">
+          <div class="step-index">3</div>
+          <div><h2>确认邮件订阅</h2><p class="lead">不确认就收不到任何通知。</p></div>
+          <div class="step-meta"><span class="badge">约 1 分钟</span><button class="done-btn" type="button" data-done="s3" aria-pressed="false">标记完成</button></div>
+        </div>
+        <ol class="steps">
+          <li>到通知邮箱，找主题为 <strong>AWS Notification - Subscription Confirmation</strong> 的邮件。</li>
+          <li>点击 <strong>Confirm subscription</strong>。</li>
+        </ol>
+        <div class="note">
+          <strong>没收到？</strong>
+          先查垃圾箱；或到控制台 <strong>SNS</strong> → 主题 <code>continuum-connector-notifications</code> → <strong>订阅</strong> → 选中 → <strong>请求确认</strong>。第 5 步的 <code>scripts/status.sh</code> 会显示订阅是否已确认。
+        </div>
+      </section>
+
+      <!-- ================= 4 ================= -->
+      <section class="card step" id="s4" data-step="s4">
+        <div class="step-head">
+          <div class="step-index">4</div>
+          <div><h2>登记仓库并扫描</h2><p class="lead">每个要扫描的仓库执行一次，不需要在本机 clone 代码。</p></div>
+          <div class="step-meta"><span class="badge">每个仓库 1 分钟</span><button class="done-btn" type="button" data-done="s4" aria-pressed="false">标记完成</button></div>
+        </div>
+        <div class="code"><pre><code>scripts/register-repo.sh <span class="ph">&lt;HTTPS 克隆地址&gt;</span> --scan-now</code></pre></div>
+        <p>地址用仓库页 <strong>克隆/下载 → HTTPS</strong> 显示的地址，<strong>不要带用户名</strong>。脚本自动完成：</p>
+        <ul>
+          <li>按域名识别平台：<code data-only="gitee">gitee.com → gitee</code><code data-only="codeup">codeup.aliyun.com 或 *.devops.aliyuncs.com/codeup → codeup</code>；</li>
+          <li>从地址解析仓库路径和名称；</li>
+          <li>用已保存的令牌读取远端默认分支，顺便验证令牌能访问这个仓库；</li>
+          <li><code>--scan-now</code>：登记后立即拉取代码并触发扫描，不用等定时。</li>
+        </ul>
+        <div class="code"><pre class="output"><code>Repository visibility: private
+Registered:
+  Name       <span class="ph" data-only="gitee">order-service</span><span class="ph" data-only="codeup">continuum-demo</span>
+  Platform   <span data-only="gitee">gitee</span><span data-only="codeup">codeup</span>
+  Repo       <span data-only="gitee">my-org/order-service</span><span data-only="codeup">codeup/&lt;代码组&gt;/continuum-demo</span>
+  Branch     master
+  Location   s3://continuum-connector-123456789012-us-east-1/meta/<span data-only="gitee">order-service</span><span data-only="codeup">continuum-demo</span>.json
+Started the pull and scan: continuum-connector-repo-sync:...
+Check the scan results with scripts/status.sh in about 20 minutes.</code></pre></div>
+        <h4>需要覆盖自动识别的值时</h4>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>参数</th><th>用途</th></tr></thead>
+            <tbody>
+              <tr><td><code>--name</code></td><td>换一个名字。两个仓库最后一段路径相同时必须用<span data-only="codeup">（例如与已登记的 Gitee 仓库重名）</span>。只能用字母、数字、<code>-</code>、<code>_</code>、<code>.</code></td></tr>
+              <tr><td><code>--branch</code></td><td>扫描另一个分支，<span data-only="gitee">PR</span><span data-only="codeup">MR</span> 也提到这个分支。读不到默认分支时脚本会提示加这个参数</td></tr>
+              <tr><td><code>--exclude</code></td><td>不上传的目录，如 <code>--exclude test/fixtures</code>，可重复</td></tr>
+              <tr data-only="gitee"><td><code>--api-base</code></td><td>仅 <strong>Gitee 私有化部署</strong>需要，并同时加 <code>--platform gitee</code>：<code>https://&lt;域名&gt;/api/v5</code>。gitee.com 不填</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note">一个 environment 默认最多登记 10 个仓库，超过时脚本会提醒。</div>
+      </section>
+
+      <!-- ================= 5 ================= -->
+      <section class="card step" id="s5" data-step="s5">
+        <div class="step-head">
+          <div class="step-index">5</div>
+          <div><h2>查看结果</h2><p class="lead" data-only="gitee">扫描约 15–20 分钟。看到自动创建的 PR 和通知邮件，即配置成功。</p><p class="lead" data-only="codeup">扫描约 15–20 分钟。看到自动创建的 MR 和通知邮件，即配置成功。</p></div>
+          <div class="step-meta"><span class="badge">约 20 分钟</span><button class="done-btn" type="button" data-done="s5" aria-pressed="false">标记完成</button></div>
+        </div>
+        <div class="code"><pre><code>scripts/status.sh</code></pre></div>
+        <p>一屏显示全部状态，可以反复执行：</p>
+        <div class="code"><pre class="output"><code>== Email subscription
+<span class="ph">zhangsan@example.com</span>: confirmed
+== Registered repositories
+  <span data-only="gitee">order-service            gitee   master     c4947379e134</span><span data-only="codeup">continuum-demo           codeup  master     c4947379e134</span>
+== Last pull (repo-sync)
+  2026-12-07 10:00:00  succeeded
+== Scans
+  2026-12-07 10:01:12  SUCCEEDED  completed 2026-12-07 10:19:40
+== Vulnerabilities
+  3 in total: HIGH 1, MEDIUM 2
+  HIGH     COMPLETED    01b3...  SQL injection in OrderController
+== Patch write-back (patch-to-pr, last 5)
+  2026-12-07 10:22:05  succeeded</code></pre></div>
+        <p>扫描显示 <code>SUCCEEDED</code> 后，Continuum 逐个验证漏洞并投递补丁，<strong>每个补丁间隔约 1 分钟</strong>。然后到下面几处确认：</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>看哪里</th><th>应该看到</th></tr></thead>
+            <tbody>
+              <tr data-only="gitee"><td>Gitee 仓库 PR 列表</td><td>标题 <code>[skip ci] fix: AWS Continuum &lt;issueId&gt;</code> 的 PR，分支 <code>continuum/&lt;issueId&gt;</code></td></tr>
+              <tr data-only="gitee"><td>邮箱</td><td>每个 PR 一封 <code>[Continuum] PR created: &lt;仓库名&gt;</code></td></tr>
+              <tr data-only="codeup"><td>Codeup 仓库 → 合并请求</td><td>标题 <code>[skip ci] fix: AWS Continuum &lt;issueId&gt;</code> 的 MR，分支 <code>continuum/&lt;issueId&gt;</code></td></tr>
+              <tr data-only="codeup"><td>邮箱</td><td>每个 MR 一封 <code>[Continuum] PR created: &lt;仓库名&gt;</code>，正文含 MR 链接</td></tr>
+              <tr><td>Continuum 控制台 → Code vulnerabilities → Issues</td><td>每个漏洞的名称、严重度、验证证据、修复说明；issue ID 与分支名一一对应</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div data-only="codeup">
+          <h3>MR 没有自动建出来时</h3>
+          <p>MR 通过 Codeup OpenAPI <a href="https://help.aliyun.com/en/yunxiao/developer-reference/createchangerequest-create-merge-request" target="_blank" rel="noopener">CreateChangeRequest</a> 创建。调用失败时分支仍会推送，你会收到 <code>[Continuum] Branch pushed, open PR manually: &lt;仓库名&gt;</code>，正文写明原因，最常见的是令牌缺“合并请求：读写”权限。这个分支的 MR 需要手动建：</p>
+          <ol class="steps">
+            <li>Codeup 仓库 → <strong>合并请求</strong> → <strong>新建合并请求</strong>。</li>
+            <li>源分支 <code>continuum/&lt;issueId&gt;</code>，目标分支为通知里写的登记分支。</li>
+            <li>标题照抄提交标题 <code>[skip ci] fix: AWS Continuum &lt;issueId&gt;</code>；描述粘贴通知里的 S3 地址。</li>
+            <li>在 MR 的“变更”页确认：修复代码和回归测试文件都在；没有改动 <code>.workflow/</code> 等流水线配置。</li>
+          </ol>
+
+        </div>
+
+        <h3>评审 <span data-only="gitee">PR</span><span data-only="codeup">MR</span> 时注意</h3>
+        <ul>
+          <li>补丁和回归测试都经 Continuum 验证，但仍需<strong>人工评审</strong>后再合并。</li>
+          <li>提交带 <code>[skip ci]</code>。<span data-only="gitee">认这个标记的 CI 不会运行，评审后请手动跑一次。</span><span data-only="codeup">云效 Flow 不认这个标记，请把 Flow 的触发分支限制为主分支（见常见问题）。</span></li>
+          <li>多个 <span data-only="gitee">PR</span><span data-only="codeup">MR</span> 改同一文件时，先合的会让后面的冲突，需逐个处理。</li>
+        </ul>
+        <div class="note ok"><strong>配置完成</strong>之后系统会按设定的频率自动拉取、扫描、回写。日常操作见下一节。</div>
+      </section>
+
+      <!-- ================= 运维 ================= -->
+      <div class="phase-title">运维</div>
+
+      <section class="card" id="daily">
+        <h2>日常使用</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>我想…</th><th>怎么做</th></tr></thead>
+            <tbody>
+              <tr><td>看整体状态</td><td><code>scripts/status.sh</code></td></tr>
+              <tr><td>加一个新仓库</td><td><code>scripts/register-repo.sh &lt;HTTPS 克隆地址&gt; --scan-now</code></td></tr>
+              <tr><td>马上扫一次</td><td><code>aws codebuild start-build --project-name continuum-connector-repo-sync --region us-east-1</code></td></tr>
+              <tr><td>代码没变也强制扫</td><td>上面命令加 <code>--environment-variables-override name=FORCE_SCAN,value=1,type=PLAINTEXT</code></td></tr>
+              <tr data-only="gitee"><td>换令牌</td><td><code>scripts/set-credentials.sh gitee &lt;用户名&gt;</code>，提示时粘贴新令牌，立即生效</td></tr>
+              <tr data-only="codeup"><td>换令牌</td><td><code>scripts/set-credentials.sh codeup &lt;登录账号&gt;</code>，提示时粘贴新令牌，立即生效</td></tr>
+              <tr><td>某个仓库用单独账号</td><td><code>scripts/set-credentials.sh <span data-only="gitee">gitee</span><span data-only="codeup">codeup</span> &lt;用户名&gt; --repo &lt;仓库名&gt;</code></td></tr>
+              <tr><td>查看已保存的凭证</td><td><code>scripts/set-credentials.sh --show</code>（令牌只显示后 4 位）</td></tr>
+              <tr><td>通知同时发到群机器人</td><td><code>scripts/set-credentials.sh --webhook wecom '&lt;Webhook 地址&gt;'</code>（<code>dingtalk</code> / <code>feishu</code> 同理，<code>--webhook none</code> 关闭）</td></tr>
+              <tr><td>暂停定时扫描</td><td><code>aws events disable-rule --name continuum-connector-repo-sync --region us-east-1</code></td></tr>
+              <tr><td>恢复定时扫描</td><td><code>aws events enable-rule --name continuum-connector-repo-sync --region us-east-1</code></td></tr>
+              <tr><td>改扫描频率</td><td>改 <code>params.env</code> 的 <code>SyncSchedule</code>，再执行 <code>scripts/deploy.sh params.env</code></td></tr>
+              <tr><td>某个补丁重新回写</td><td><code>aws codebuild start-build --project-name continuum-connector-patch-to-pr --region us-east-1 --environment-variables-override name=PATCH_KEY,value=&lt;补丁的 S3 key&gt;,type=PLAINTEXT</code></td></tr>
+              <tr><td>代码更新后（<code>git pull</code>）</td><td><code>scripts/deploy.sh params.env</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note">
+          <strong>群机器人</strong>
+          必须是<strong>群机器人</strong>的 Webhook 地址；企业微信“智能机器人”的 BotID/Secret 不支持。钉钉安全设置用“自定义关键词”，填 <code>Continuum</code>；钉钉、飞书都不要开“加签”。地址里有 <code>?</code>，命令里要用单引号括起来。
+        </div>
+        <div class="note">
+          <strong><code>SyncSchedule</code> 常用写法（UTC）</strong>
+          每天北京 02:00 <code>cron(0 18 * * ? *)</code>；每周一北京 02:00 <code>cron(0 18 ? * SUN *)</code>；每 12 小时 <code>rate(12 hours)</code>；留空表示不定时（repo-sync 仍可手动运行）。
+        </div>
+        <div class="note warn">
+          <strong>更新了定时规则的部署（例如改了 <code>SyncSchedule</code>）会把已暂停的规则重新打开</strong>
+          需要保持暂停的话，部署后再执行一次 <code>disable-rule</code>。
+        </div>
+        <div class="note tip">
+          <strong>扫描频率建议</strong>
+          Continuum 每次都是全量扫描，且不知道 <span data-only="gitee">PR</span><span data-only="codeup">MR</span> 是否已合并，没修的漏洞会以新的 issueId 再报一次，产生重复的分支。建议先处理完一轮，再开启或恢复定时扫描。
+        </div>
+      </section>
+
+      <section class="card" id="faq">
+        <h2>常见问题</h2>
+        <p>先运行 <code>scripts/status.sh</code>。需要细节时看日志：</p>
+        <div class="code"><pre><code>aws logs tail /aws/codebuild/continuum-connector-repo-sync --since 2h --region us-east-1    <span class="c"># 拉代码、触发扫描</span>
+aws logs tail /aws/codebuild/continuum-connector-patch-to-pr --since 2h --region us-east-1  <span class="c"># 回写补丁</span></code></pre></div>
+
+        <h3 data-only="gitee">Gitee 相关</h3>
+        <div class="table-wrap" data-only="gitee">
+          <table>
+            <thead><tr><th>现象</th><th>原因</th><th>处理</th></tr></thead>
+            <tbody>
+              <tr><td><code>register-repo.sh</code> 提示 <code>Cannot access the repository</code>，或 clone 报 <code>Authentication failed</code></td><td>用户名不是真实 Gitee 用户名，或令牌过期 / 权限不够</td><td><code>scripts/set-credentials.sh gitee &lt;用户名&gt; --check &lt;仓库地址&gt;</code> 重新保存并验证</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 data-only="codeup">Codeup 相关</h3>
+        <div class="table-wrap" data-only="codeup">
+          <table>
+            <thead><tr><th>现象</th><th>原因</th><th>处理</th></tr></thead>
+            <tbody>
+              <tr><td>平台返回“Https克隆账号或密码错误”，或 <code>Authentication failed</code> / <code>HTTP Basic: Access denied</code></td><td>用户名不是登录账号（常见是填成了昵称或代码组名），或令牌不能作为 HTTPS 密码、已过期、缺“代码仓库 读写”权限</td><td>按第 1.3 步核对登录账号；确认用的是个人访问令牌。再执行 <code>scripts/set-credentials.sh codeup &lt;登录账号&gt; --check &lt;克隆地址&gt;</code></td></tr>
+              <tr><td>报 <code>This is the repository web page URL</code>（这是网页地址）或 <code>Cannot reach the code platform</code>（连不上代码平台）</td><td>粘贴了浏览器地址栏的地址；或组织开了 IP 白名单</td><td>改用「克隆/下载 → HTTPS」的地址；开了 IP 白名单时，在白名单内的网络里运行脚本</td></tr>
+              <tr><td>clone 报 <code>403</code> / <code>Repository not found</code></td><td>账号不是仓库成员；或组织开了 IP 白名单</td><td>仓库 → 成员中加该账号为开发者；开了 IP 白名单时，用 <code>FixedEgressIp=true</code> 部署，并放行 stack 输出的 <code>EgressIp</code></td></tr>
+              <tr><td>push 报与 <code>email</code> 相关的拒绝</td><td>推送规则校验提交邮箱</td><td>测试仓库关闭该规则；或把 <code>patch_to_pr.py</code> 的 <code>BOT_EMAIL</code> 改为组织内真实成员邮箱后重新 <code>deploy.sh</code></td></tr>
+              <tr><td>push 报 <code>protected branch</code></td><td>分支保护规则覆盖了 <code>continuum/*</code>（如通配 <code>*</code>）</td><td>调整保护规则，允许开发者推送 <code>continuum/*</code></td></tr>
+              <tr><td><code>continuum/*</code> 分支一推送就触发了 Flow 流水线</td><td>Flow 按分支触发，不认 <code>[skip ci]</code></td><td>流水线 → 触发设置 → 分支过滤只匹配 <code>master</code></td></tr>
+              <tr><td>收到 <code>Branch pushed, open PR manually</code></td><td>创建 MR 的云效 OpenAPI 调用失败，原因见通知正文。<code>HTTP 401</code> / <code>403</code> 通常是令牌缺“合并请求：读写”权限</td><td>按第 1.4 步生成两项权限都有的令牌，执行 <code>scripts/set-credentials.sh codeup &lt;登录账号&gt;</code> 保存。已推送的分支按第 5 步手动建 MR</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>通用问题</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>现象</th><th>原因</th><th>处理</th></tr></thead>
+            <tbody>
+              <tr><td><code>install.sh</code> 报 <code>This AWS CLI does not know the continuum command</code></td><td>AWS CLI 版本太旧</td><td>升级 AWS CLI v2，或改用 CloudShell</td></tr>
+              <tr><td><code>register-repo.sh</code> 报 <code>Repository visibility is public, not private</code>（或 <code>internal</code>），或通知里写 <code>repository visibility is '…', not private</code>（仓库不是私有的）</td><td>只支持私有仓库。企业内公开、组织内公开都按非私有处理</td><td>在平台上把仓库改为私有，再重新登记。如果脚本只是警告无法确认可见性，检查令牌能否通过平台 API 读取这个仓库</td></tr>
+              <tr><td><code>patch is for repo 'xxx' but meta/xxx.json not found</code></td><td>补丁中的仓库名与登记的名称不一致</td><td>检查 S3 <code>meta/</code> 和 <code>code/</code> 下的文件名</td></tr>
+              <tr><td><code>register-repo.sh</code> 报 <code>Name 'xxx' is already used by …</code>（名字已被占用）</td><td>两个仓库最后一段路径相同</td><td>加 <code>--name</code> 换一个名字</td></tr>
+              <tr><td>Continuum issue 显示补丁投递失败 <code>S3_ACCESS_DENIED</code></td><td>桶用了客户管理的 KMS 密钥，Continuum 投递补丁时无法使用这个密钥</td><td><code>EncryptionMode</code> 保持 <code>SSE-S3</code>。已用 KMS 部署的，按附录<a href="#sse-kms">“从 SSE-KMS 切换到 SSE-S3”</a>处理。Continuum 不会重试失败的投递，需要自己重投：<code>uv run --with boto3 python scripts/redeliver_patches.py --environment-id &lt;EnvironmentId&gt; --region us-east-1</code>（<code>EnvironmentId</code> 在 <code>params.env</code> 里）。脚本需要 boto3，<code>uv run --with boto3</code> 会自动提供，见 <a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener">uv</a></td></tr>
+              <tr><td><code>scripts/status.sh</code> 提示死信队列（dead-letter queue）里有补丁事件</td><td>补丁已到 S3，但 EventBridge 重试 24 小时仍没能启动 patch-to-pr，事件被放进 SQS 队列 <code>continuum-connector-patch-events-dlq</code></td><td>在 SQS 控制台查看队列里的消息，对每条消息的 <code>detail.object.key</code> 启动构建：<code>aws codebuild start-build --project-name continuum-connector-patch-to-pr --region us-east-1 --environment-variables-override name=PATCH_KEY,value=&lt;key&gt;,type=PLAINTEXT</code>。处理完删除该消息</td></tr>
+              <tr><td>一批补丁已到 S3 但没有回写，例如当时令牌过期</td><td>每个投递的补丁只回写一次，停下后不会自动重试</td><td>修复原因后，在上面的重投命令后加 <code>--status SUCCEEDED</code> 运行。它把已投递的补丁重新写入 S3（每分钟一个），再次启动 patch-to-pr；分支已存在的补丁会被跳过</td></tr>
+              <tr><td>扫描成功但没有任何补丁</td><td>environment 没开补丁生成</td><td><code>install.sh</code> 创建的环境默认开启；手动创建时不要关闭</td></tr>
+              <tr><td>刚创建环境就有一次扫描失败 “No successful Build is available”</td><td>创建时自动扫了一次，那时还没有代码</td><td>正常，忽略</td></tr>
+              <tr><td><code>STOP: no credentials configured for &lt;仓库&gt; / &lt;平台&gt;</code></td><td>Secret 里没有该平台凭证</td><td><code>scripts/set-credentials.sh</code> 补上；错过的补丁用“某个补丁重新回写”逐个重跑</td></tr>
+              <tr><td>批量重跑报 <code>Concurrent build limit exceeded</code></td><td>回写项目最多同时 2 个构建</td><td>隔一会儿再提交，或循环重试</td></tr>
+              <tr><td>出现很多看起来重复的分支</td><td>没合并的漏洞在下次扫描时以新 issueId 重报</td><td>关闭重复项；处理完再扫；降低扫描频率</td></tr>
+              <tr><td><code>STOP: branch continuum/... already exists; skipping duplicate</code></td><td>同一补丁被处理了两次</td><td>正常，自动跳过</td></tr>
+              <tr><td>提示补丁修改了 CI 配置 / 软链接 / 二进制，被拒绝</td><td>安全控制，防止补丁改动流水线</td><td>按通知里的 S3 地址下载补丁，人工评估</td></tr>
+              <tr><td><code>git apply</code> 失败</td><td>补丁生成后主干又改了同一处代码</td><td>按通知里的地址人工处理；或等下次扫描基于新代码重新生成</td></tr>
+              <tr><td><code>no changes; scan not triggered</code></td><td>代码没有新提交</td><td>正常；需要时用 <code>FORCE_SCAN=1</code></td></tr>
+              <tr><td>触发扫描报 <code>ServiceQuotaExceededException</code></td><td>同一 environment 已有扫描在跑</td><td>等当前扫描结束；代码已上传，下次运行会自动补扫</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" id="cleanup">
+        <h2>清理与卸载</h2>
+
+        <div data-only="codeup">
+          <h3>只清理 Codeup 测试内容（保留整套部署）</h3>
+          <ol class="steps">
+            <li>取消登记，定时拉取不再扫这个仓库：
+              <div class="code"><pre><code>BUCKET=$(aws cloudformation describe-stacks --stack-name continuum-connector --region us-east-1 \
+  --query "Stacks[0].Outputs[?OutputKey=='BucketName'].OutputValue" --output text)
+aws s3 rm s3://$BUCKET/meta/<span class="ph">continuum-demo</span>.json --region us-east-1
+aws s3 rm s3://$BUCKET/code/<span class="ph">continuum-demo</span>.zip  --region us-east-1
+aws s3 rm s3://$BUCKET/context/<span class="ph">continuum-demo</span>/ --recursive --region us-east-1</code></pre></div>
+            </li>
+            <li>Secrets Manager 中删除 <code>platforms.codeup</code>（控制台编辑密钥明文）。</li>
+            <li>云效 → 个人设置 → 个人访问令牌 → 删除 <code>aws-continuum</code>。</li>
+            <li>手动关闭、删除 Codeup 上的 <code>continuum/*</code> 分支和 MR。</li>
+          </ol>
+        </div>
+
+        <h3>彻底卸载整套资源</h3>
+        <div class="note danger">
+          <strong>会删除扫描结果和补丁</strong>
+          请先确认不再需要。按顺序执行。
+        </div>
+        <div class="code"><pre><code>export AWS_REGION=us-east-1
+ENV_ID=$(sed -n 's/^EnvironmentId=//p' params.env)
+INTEG_ID=$(aws continuum list-integrations --query "items[?name=='continuum-connector'].integrationId | [0]" --output text)
+<span class="c"># 1. 删除 Continuum 环境和集成</span>
+aws continuum delete-environment --environment-id "$ENV_ID"
+aws continuum delete-integration --integration-id "$INTEG_ID"
+<span class="c"># 2. 删除 stack</span>
+aws cloudformation delete-stack --stack-name continuum-connector
+aws cloudformation wait stack-delete-complete --stack-name continuum-connector</code></pre></div>
+        <ul>
+          <li>S3 桶（以及 <code>EncryptionMode=SSE-KMS</code> 时的 KMS 密钥）设置了<strong>保留</strong>，stack 删除后仍在。确认不要了：S3 控制台 → 选中桶 → <strong>清空</strong>（含所有版本）→ <strong>删除</strong>。KMS 密钥在桶删除之后处理：KMS 控制台 → <strong>客户管理的密钥</strong> → 描述以 <code>continuum-connector</code> 开头的密钥 → <strong>计划密钥删除</strong>。</li>
+          <li>代码平台上已创建的分支和 <span data-only="gitee">PR</span><span data-only="codeup">MR</span> 不会被删除，需要时手动清理。</li>
+          <li>记得到代码平台删除不再使用的令牌。</li>
+        </ul>
+      </section>
+
+      <section class="card" id="appendix">
+        <h2>附录</h2>
+        <h3>手动分步部署</h3>
+        <p>需要逐步控制或排查 <code>install.sh</code> 的某一步时：</p>
+        <div class="code"><pre><code>cp params.example.env params.env          # 填 ExternalId（openssl rand -hex 16）、NotificationEmail
+scripts/deploy.sh params.env              # 1. 建资源并发布回写程序
+scripts/set-credentials.sh gitee &lt;用户名&gt;  # 2. 写凭证（Codeup：codeup &lt;登录账号&gt;）
+uv run --with boto3 python scripts/setup_continuum.py --stack-name continuum-connector --region us-east-1   # 3. 建集成和环境
+# 4. 把输出的 environmentId 填入 params.env 的 EnvironmentId=
+scripts/deploy.sh params.env              # 5. 收紧扫描权限并启用定时拉取</code></pre></div>
+        <p>第 3 步需要带 boto3 的 Python，<code>uv run --with boto3</code> 会自动提供，不用另外安装（见 <a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener">uv</a>）。</p>
+        <h3 id="sse-kms">从 SSE-KMS 切换到 SSE-S3</h3>
+        <p>已有对象和 Secret 版本仍由旧密钥加密。把 <code>EncryptionMode</code> 改成 <code>SSE-S3</code> 后：</p>
+        <ol>
+          <li>重新执行 <code>scripts/deploy.sh params.env</code>。</li>
+          <li>用 <code>scripts/register-repo.sh</code> 重新登记每个仓库，再运行一次 repo-sync 重新上传代码。</li>
+          <li>重新写一次 Secret 值（<code>aws secretsmanager put-secret-value ...</code>），否则 CodeBuild 会报 <code>Access to KMS is not allowed</code>。</li>
+          <li>用 <code>scripts/redeliver_patches.py</code> 重投失败的补丁。</li>
+        </ol>
+
+
+        <h3>资源清单与费用</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>资源</th><th>名称（以 <code>continuum-connector</code> 为例）</th><th>费用</th></tr></thead>
+            <tbody>
+              <tr><td>S3 桶</td><td><code>continuum-connector-&lt;账号&gt;-&lt;Region&gt;</code></td><td>按存储量，通常很低</td></tr>
+              <tr><td>Secrets Manager</td><td><code>continuum-connector/git-credentials</code></td><td>按密钥个数和调用次数</td></tr>
+              <tr><td>CodeBuild</td><td><code>…-repo-sync</code>、<code>…-patch-to-pr</code></td><td>按构建分钟数，每次 1–3 分钟</td></tr>
+              <tr><td>EventBridge 规则</td><td><code>…-repo-sync</code>、<code>…-patch-created</code></td><td>很低</td></tr>
+              <tr><td>SNS 主题</td><td><code>…-notifications</code></td><td>很低</td></tr>
+              <tr><td>SQS 死信队列</td><td><code>…-patch-events-dlq</code></td><td>很低</td></tr>
+              <tr><td>CloudWatch 日志组（保留 90 天）</td><td><code>/aws/codebuild/…-repo-sync</code>、<code>/aws/codebuild/…-patch-to-pr</code>；<code>FixedEgressIp=true</code> 时还有 <code>/continuum-connector/egress-vpc-flow-logs</code></td><td>按日志量，很低</td></tr>
+              <tr><td>KMS 密钥和别名（仅 <code>EncryptionMode=SSE-KMS</code>）</td><td><code>alias/continuum-connector</code></td><td>按密钥个数的月费，加调用次数</td></tr>
+              <tr><td>带流日志的 VPC、NAT 网关、弹性 IP（仅 <code>FixedEgressIp=true</code>）</td><td><code>…-egress</code></td><td>us-east-1 NAT 网关每小时 $0.045，另加每 GB $0.045，以及公有 IPv4 地址费用</td></tr>
+              <tr><td>IAM 角色</td><td>Continuum 集成角色、两个 CodeBuild 角色、EventBridge 调用角色；<code>FixedEgressIp=true</code> 时还有流日志角色</td><td>免费</td></tr>
+              <tr><td><strong>Continuum 扫描</strong></td><td>environment</td><td><strong>主要费用</strong>：按受保护代码行数的月费，加按用量计的推理费，见官方定价页</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="color:var(--muted);font-size:14px">费用以 <a href="https://aws.amazon.com/continuum/pricing/" target="_blank" rel="noopener">AWS Continuum 定价页</a>和 AWS Pricing Calculator 为准。</p>
+      </section>
+
+      <footer>页面不联网、不执行任何 AWS 操作；平台选择与勾选进度仅保存在当前浏览器。</footer>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var KEY = 'continuum-deploy-guide-v1';
+      var state = {};
+      try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+      state.done = state.done || {};
+      state.checks = state.checks || {};
+      function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+      // platform switch
+      function setPlatform(p) {
+        document.body.dataset.platform = p;
+        document.querySelectorAll('[data-set-platform]').forEach(function (b) {
+          b.setAttribute('aria-pressed', String(b.dataset.setPlatform === p));
+        });
+        state.platform = p; save();
+      }
+      document.querySelectorAll('[data-set-platform]').forEach(function (b) {
+        b.addEventListener('click', function () { setPlatform(b.dataset.setPlatform); });
+      });
+      var fromHash = /platform=(gitee|codeup)/.exec(location.search + location.hash);
+      setPlatform(fromHash ? fromHash[1] : (state.platform || 'gitee'));
+
+      // checklist
+      document.querySelectorAll('[data-check]').forEach(function (c) {
+        c.checked = !!state.checks[c.dataset.check];
+        c.addEventListener('change', function () { state.checks[c.dataset.check] = c.checked; save(); });
+      });
+
+      // step done
+      var steps = Array.prototype.map.call(document.querySelectorAll('[data-done]'), function (b) { return b.dataset.done; });
+      function render() {
+        var n = 0;
+        steps.forEach(function (id) {
+          var d = !!state.done[id];
+          if (d) n++;
+          var btn = document.querySelector('[data-done="' + id + '"]');
+          btn.setAttribute('aria-pressed', String(d));
+          btn.textContent = d ? '✓ 已完成' : '标记完成';
+          var link = document.querySelector('[data-step-link="' + id + '"]');
+          if (link) link.classList.toggle('done', d);
+        });
+        document.getElementById('progressText').textContent = n + ' / ' + steps.length;
+        document.getElementById('progressBar').style.width = (n / steps.length * 100) + '%';
+      }
+      document.querySelectorAll('[data-done]').forEach(function (b) {
+        b.addEventListener('click', function () { state.done[b.dataset.done] = !state.done[b.dataset.done]; save(); render(); });
+      });
+      render();
+
+      // copy buttons
+      document.querySelectorAll('.code pre:not(.output)').forEach(function (pre) {
+        var btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'copy'; btn.textContent = '复制';
+        btn.addEventListener('click', function () {
+          var text = pre.innerText.replace(/\n$/, '');
+          var done = function () { btn.textContent = '已复制'; setTimeout(function () { btn.textContent = '复制'; }, 1500); };
+          if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(done);
+          } else {
+            var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta);
+            ta.select(); document.execCommand('copy'); ta.remove(); done();
+          }
+        });
+        pre.parentNode.appendChild(btn);
+      });
+
+      // scrollspy
+      var links = {};
+      document.querySelectorAll('.toc a').forEach(function (a) { links[a.getAttribute('href').slice(1)] = a; });
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (e.isIntersecting && links[e.target.id]) {
+            Object.keys(links).forEach(function (k) { links[k].classList.remove('active'); });
+            links[e.target.id].classList.add('active');
+          }
+        });
+      }, { rootMargin: '-90px 0px -65% 0px' });
+      Object.keys(links).forEach(function (id) { var el = document.getElementById(id); if (el) io.observe(el); });
+    })();
+  </script>
+</body>
+</html>
