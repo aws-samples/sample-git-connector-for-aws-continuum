@@ -329,6 +329,10 @@
         </div>
       </section>
 
+      <div class="note warn">
+        <strong>Before you use it</strong>
+        Source code is uploaded to an S3 bucket in your AWS account in a US Region (us-east-1 or us-west-2) and scanned by AWS Continuum. This is sample code for demonstration and learning. It is not intended for production use as is: review and test it against your own security, compliance and operational requirements first.
+      </div>
       <div class="flow" aria-label="Workflow">
         <div class="flow-node"><strong>Scheduled pull</strong>CodeBuild clones the latest code from the platform</div>
         <div class="flow-node"><strong>Upload to S3</strong>Changed code is uploaded; a scan runs only when something changed</div>

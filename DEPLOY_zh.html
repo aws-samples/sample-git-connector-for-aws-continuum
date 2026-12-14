@@ -329,6 +329,10 @@
         </div>
       </section>
 
+      <div class="note warn">
+        <strong>使用前请确认</strong>
+        源码会上传到你的 AWS 账号在美国 Region（us-east-1 或 us-west-2）的 S3 桶，由 AWS Continuum 扫描。本项目是用于演示和学习的示例代码，不能直接用于生产环境，使用前请按你自己的安全、合规和运维要求审查并测试。
+      </div>
       <div class="flow" aria-label="工作流程">
         <div class="flow-node"><strong>定时拉取</strong>CodeBuild 从代码平台 clone 最新代码</div>
         <div class="flow-node"><strong>上传 S3</strong>代码有变化才上传并触发扫描</div>
