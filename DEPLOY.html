@@ -638,7 +638,7 @@ Check the scan results with scripts/status.sh in about 20 minutes.</code></pre><
         </div>
         <div class="note">
           <strong>Chat bots</strong>
-          Use a <strong>group bot</strong> webhook URL; WeCom "smart bot" BotID/Secret is not supported. For DingTalk, set the security option to a custom keyword <code>Continuum</code>. Do not enable signing on DingTalk or Feishu. Quote the URL in single quotes because it contains <code>?</code>.
+          Use a <strong>group bot</strong> webhook URL; WeCom "smart bot" BotID/Secret is not supported. For DingTalk, set the security option to a custom keyword <code>Continuum</code>. Do not enable signing on DingTalk or Feishu. Without signing, the webhook URL is the only credential for posting to the group, so treat it as a secret: the script stores it in Secrets Manager and <code>--show</code> does not print it; do not paste it into chats, documents or code. Quote the URL in single quotes because it contains <code>?</code>.
         </div>
         <div class="note">
           <strong>Common <code>SyncSchedule</code> values (UTC)</strong>

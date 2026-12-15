@@ -21,10 +21,12 @@ def send(subject, text, webhook=None, sns=None):
             print(f"WARN: SNS publish failed: {e}")
     webhook = webhook or {}
     body = _webhook_body(webhook.get("type", "none"), f"{subject}\n{text}")
-    if body and webhook.get("url"):
+    if body and webhook.get("url") and not webhook["url"].startswith("https://"):
+        print("WARN: webhook skipped: the URL must start with https://")
+    elif body and webhook.get("url"):
         try:
             req = urllib.request.Request(webhook["url"], data=json.dumps(body).encode(),
                                          headers={"Content-Type": "application/json"}, method="POST")
-            urllib.request.urlopen(req, timeout=10).read()  # noqa: S310
+            urllib.request.urlopen(req, timeout=10).read()  # noqa: S310 - https checked above
         except Exception as e:
             print(f"WARN: webhook failed: {e}")

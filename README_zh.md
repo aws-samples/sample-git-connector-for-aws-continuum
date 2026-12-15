@@ -79,7 +79,7 @@ scripts/status.sh
 - 提交和 PR 标题带 `[skip ci]`
 - 没通过上述检查的补丁不会回写，并会发通知说明原因，附上补丁的 S3 地址
 
-每个 IAM 角色只能读写自己需要的桶前缀下的对象，没有任何角色能修改 `tooling/` 里的回写程序。
+每个 IAM 角色只能读写自己需要的桶前缀下的对象，没有任何角色能修改 `tooling/` 里的回写程序。Continuum 集成角色只信任 `continuum.amazonaws.com`，条件是带上 `params.env` 里的 `ExternalId`（由 `install.sh` 生成）。请把这个值当作密钥：`params.env` 已在 `.gitignore` 里，不要提交或分享。
 
 ## IP 白名单支持
 

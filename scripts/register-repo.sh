@@ -40,6 +40,12 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$CLONE_URL" ] || die "Missing repository URL. Usage: scripts/register-repo.sh <HTTPS clone URL> [--scan-now]"
 CLONE_URL="$(check_clone_url "$CLONE_URL")"
+if [ -n "$API_BASE" ]; then
+  # The platform token is sent to this address, so it must be HTTPS.
+  [[ "$API_BASE" == https://* ]] || die "--api-base must start with https:// (the platform token is sent to it)"
+  api_host="${API_BASE#https://}"; api_host="${api_host%%/*}"
+  [[ "$api_host" != *@* ]] || die "Remove the user name from --api-base and try again"
+fi
 HOSTPART="${CLONE_URL#https://}"; HOSTPART="${HOSTPART%%/*}"
 
 load_params "$PARAMS_ARG"

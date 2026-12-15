@@ -639,7 +639,7 @@ Check the scan results with scripts/status.sh in about 20 minutes.</code></pre><
         </div>
         <div class="note">
           <strong>群机器人</strong>
-          必须是<strong>群机器人</strong>的 Webhook 地址；企业微信“智能机器人”的 BotID/Secret 不支持。钉钉安全设置用“自定义关键词”，填 <code>Continuum</code>；钉钉、飞书都不要开“加签”。地址里有 <code>?</code>，命令里要用单引号括起来。
+          必须是<strong>群机器人</strong>的 Webhook 地址；企业微信“智能机器人”的 BotID/Secret 不支持。钉钉安全设置用“自定义关键词”，填 <code>Continuum</code>；钉钉、飞书都不要开“加签”。不加签时，Webhook 地址就是往群里发消息的唯一凭证，请当作密钥保管：脚本把它存在 Secrets Manager 里，<code>--show</code> 不会显示它；不要发在聊天群、文档或代码里。地址里有 <code>?</code>，命令里要用单引号括起来。
         </div>
         <div class="note">
           <strong><code>SyncSchedule</code> 常用写法（UTC）</strong>

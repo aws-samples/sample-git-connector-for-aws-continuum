@@ -24,13 +24,17 @@ class NotPrivate(Exception):
 
 
 def _request(method, url, headers=None, body=None, timeout=30):
+    # Every request carries a platform token, so refuse anything but HTTPS (a mistyped
+    # api_base such as http://host/api/v5 would otherwise send the token in clear text).
+    if urllib.parse.urlparse(url).scheme != "https":
+        raise ValueError(f"refusing to call a non-HTTPS URL: {url.split('?', 1)[0]}")
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method)
     req.add_header("Content-Type", "application/json")
     req.add_header("Accept", "application/json")
     for k, v in (headers or {}).items():
         req.add_header(k, v)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - https URLs from config
+    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - scheme checked above
         return json.loads(resp.read().decode() or "{}")
 
 
