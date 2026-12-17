@@ -4,12 +4,14 @@ Each adapter: create_pr(meta, creds, head, base, title, body) -> PR URL.
 Raise ManualPR when the PR/MR cannot be created automatically: the branch is already
 pushed and the notification asks a human to open the PR/MR.
 
-Implemented: gitee (gitee.com or a private Gitee deployment via api_base) and codeup
-(Alibaba Cloud Yunxiao Codeup, central and region edition, via the Yunxiao OpenAPI).
+Implemented: gitee (gitee.com or a private Gitee deployment via api_base), codeup
+(Alibaba Cloud Yunxiao Codeup, central and region edition, via the Yunxiao OpenAPI) and
+codecommit (AWS CodeCommit, with the CodeBuild role's IAM credentials instead of a token).
 Every platform also needs a visibility check (VISIBILITY); patch-to-pr writes back only
 to private repositories.
 """
 import json
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -92,7 +94,49 @@ def _codeup_visibility(meta, creds):
     return r.get("visibility") or "unknown"
 
 
-VISIBILITY = {"gitee": _gitee_visibility, "codeup": _codeup_visibility}
+# scripts/register-repo.sh normalizes every accepted CodeCommit URL to this form.
+# Repository names: letters, digits, . _ -, at most 100 characters, never ending in .git.
+_CODECOMMIT_URL = re.compile(
+    r"^https://git-codecommit\.(?P<region>[a-z]{2}(?:-[a-z]+)+-\d+)\.amazonaws\.com(?P<cn>\.cn)?"
+    r"/v1/repos/(?P<name>[A-Za-z0-9._-]{1,100})/?$")
+
+
+def codecommit_location(clone_url):
+    """(region, repository name) of a CodeCommit HTTPS clone URL; ValueError if unsupported."""
+    m = _CODECOMMIT_URL.match(clone_url or "")
+    if not m:
+        raise ValueError(f"codecommit: not a CodeCommit HTTPS clone URL: {clone_url!r}; expected "
+                         "https://git-codecommit.<region>.amazonaws.com/v1/repos/<name>")
+    region = m.group("region")
+    if m.group("cn") or region.startswith(("cn-", "us-gov-")):
+        # Continuum runs only in us-east-1 / us-west-2, so the stack and its IAM roles are in the
+        # aws partition. IAM credentials do not work across partitions (aws-cn, aws-us-gov).
+        raise ValueError(f"codecommit: {region} is outside the aws partition this stack runs in; "
+                         "its IAM roles cannot reach China or GovCloud Regions")
+    return region, m.group("name")
+
+
+def _codecommit_client(region):
+    import boto3  # CodeBuild has boto3; imported here so the token-based platforms do not need it
+    return boto3.client("codecommit", region_name=region)
+
+
+def _codecommit_visibility(meta, creds):
+    # CodeCommit has no public or organization-wide visibility: every repository is reachable only
+    # with IAM permissions in its own account. GetRepository resolves the name in the caller's
+    # account and Region only, so a successful call confirms the repository exists in this
+    # account; the stack's roles reach it only when register-repo.sh has tagged it.
+    region, name = codecommit_location(meta["clone_url"])
+    try:
+        repo = _codecommit_client(region).get_repository(repositoryName=name)["repositoryMetadata"]
+    except Exception as e:  # botocore ClientError / BotoCoreError; any failure means "not confirmed"
+        raise NotPrivate(f"codecommit: GetRepository failed for {name} in {region}: {e}. If access was "
+                         "denied, run scripts/register-repo.sh again: it tags the repository so this "
+                         "deployment's roles may use it") from e
+    return "private" if repo.get("repositoryName") == name else "unknown"
+
+
+VISIBILITY = {"gitee": _gitee_visibility, "codeup": _codeup_visibility, "codecommit": _codecommit_visibility}
 
 
 def visibility(meta, creds):
@@ -147,9 +191,28 @@ def codeup(meta, creds, head, base, title, body):
     return r.get("detailUrl") or r.get("webUrl") or ""
 
 
+def codecommit(meta, creds, head, base, title, body):
+    """Open a pull request with CodeCommit CreatePullRequest, using the CodeBuild role.
+
+    The branch is already pushed, so any failure ends in ManualPR instead of a failed build.
+    """
+    region, name = codecommit_location(meta["clone_url"])
+    try:
+        r = _codecommit_client(region).create_pull_request(
+            title=title, description=body,
+            targets=[{"repositoryName": name, "sourceReference": head, "destinationReference": base}])
+        pr_id = r["pullRequest"]["pullRequestId"]
+    except Exception as e:  # botocore ClientError / BotoCoreError, or an unexpected response
+        raise ManualPR(f"codecommit: the pull request was not created: {type(e).__name__}: {e}. "
+                       f"The branch is pushed; open a pull request from '{head}' to '{base}' by hand.") from e
+    return (f"https://{region}.console.aws.amazon.com/codesuite/codecommit/repositories/"
+            f"{urllib.parse.quote(name)}/pull-requests/{pr_id}/details?region={region}")
+
+
 ADAPTERS = {
     "gitee": gitee,
     "codeup": codeup,
+    "codecommit": codecommit,
 }
 
 

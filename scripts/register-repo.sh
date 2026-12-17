@@ -5,12 +5,17 @@
 # Usage (simple):
 #   scripts/register-repo.sh https://gitee.com/my-org/order-service.git --scan-now
 #   scripts/register-repo.sh https://codeup.aliyun.com/<organization-id>/continuum-demo.git --scan-now
+#   scripts/register-repo.sh https://git-codecommit.us-east-1.amazonaws.com/v1/repos/order-service --scan-now
 # Inferred from the URL unless given:
 #   --platform  gitee.com -> gitee; codeup.aliyun.com or *.devops.aliyuncs.com/codeup -> codeup;
+#               git-codecommit.<region>.amazonaws.com or codecommit::<region>://<name> -> codecommit;
 #               any other host (e.g. a private Gitee deployment) needs --platform
 #   --repo      URL path without leading / and trailing .git
 #   --name      last path segment
 #   --branch    remote default branch (git ls-remote, using the stored credentials)
+# CodeCommit needs no stored credentials: the repository name comes from the URL and the default
+# branch from GetRepository, using your AWS credentials. The script tags the repository
+# continuum-connector=<ProjectName>; the deployment's IAM roles may use only repositories with that tag.
 # Other options:
 #   --api-base URL   private Gitee: https://<host>/api/v5
 #   --exclude PATH   do not upload PATH (repeatable)
@@ -39,7 +44,12 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$CLONE_URL" ] || die "Missing repository URL. Usage: scripts/register-repo.sh <HTTPS clone URL> [--scan-now]"
-CLONE_URL="$(check_clone_url "$CLONE_URL")"
+if [ "$PLATFORM" = codecommit ] || { [ -z "$PLATFORM" ] && [ "$(platform_from_url "$CLONE_URL")" = codecommit ]; }; then
+  PLATFORM=codecommit
+  CLONE_URL="$(codecommit_clone_url "$CLONE_URL")"
+else
+  CLONE_URL="$(check_clone_url "$CLONE_URL")"
+fi
 if [ -n "$API_BASE" ]; then
   # The platform token is sent to this address, so it must be HTTPS.
   [[ "$API_BASE" == https://* ]] || die "--api-base must start with https:// (the platform token is sent to it)"
@@ -58,11 +68,31 @@ fi
 PLATFORM="${PLATFORM:-$(platform_from_url "$CLONE_URL")}"
 [ -n "$PLATFORM" ] || die "Cannot tell the platform from the URL; add --platform gitee or --platform codeup"
 URL_PATH="${CLONE_URL#https://"$HOSTPART"/}"; URL_PATH="${URL_PATH%/}"; URL_PATH="${URL_PATH%.git}"
+[ "$PLATFORM" != codecommit ] || REPO="${URL_PATH##*/}"
 REPO="${REPO:-$URL_PATH}"
 NAME="${NAME:-${URL_PATH##*/}}"
 [[ "$NAME" =~ ^[A-Za-z0-9._-]+$ ]] || die "Repository name '$NAME' may contain only letters, digits, - _ and .; set one with --name"
 
-if [ -z "$BRANCH" ]; then
+if [ "$PLATFORM" = codecommit ]; then
+  # ---- CodeCommit: no token. Your AWS credentials confirm the repository exists in this
+  # account, read its default branch, and tag it so this deployment's roles may use it.
+  # Every CodeCommit repository is private (reachable only with IAM permissions in its own
+  # account), and GetRepository looks the name up in the caller's account only.
+  CC_REGION="${HOSTPART#git-codecommit.}"; CC_REGION="${CC_REGION%%.*}"
+  CC_JSON="$(aws codecommit get-repository --region "$CC_REGION" --repository-name "$REPO" --output json)" \
+    || die "Cannot read CodeCommit repository $REPO in $CC_REGION with your AWS credentials. Check the name and Region; it must be in this AWS account"
+  CC_ARN="$(printf '%s' "$CC_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["repositoryMetadata"]["Arn"])')"
+  if [ -z "$BRANCH" ]; then
+    BRANCH="$(printf '%s' "$CC_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["repositoryMetadata"].get("defaultBranch", ""))')"
+    [ -n "$BRANCH" ] || die "Repository $REPO has no branch yet. Push code to it first, or set the branch with --branch"
+  fi
+  TAGGED="$(aws codecommit list-tags-for-resource --region "$CC_REGION" --resource-arn "$CC_ARN" \
+            --query 'tags."continuum-connector"' --output text)" || die "Cannot read the tags of $CC_ARN"
+  case "$TAGGED" in
+    "$PROJECT_NAME"|""|None) ;;
+    *) die "$REPO is tagged continuum-connector=$TAGGED, so it belongs to deployment '$TAGGED'. A repository can be used by one deployment only" ;;
+  esac
+elif [ -z "$BRANCH" ]; then
   read_creds "$PLATFORM" "$NAME" \
     || die "No $PLATFORM credentials in Secrets Manager yet. Run: scripts/set-credentials.sh $PLATFORM <username>"
   echo "Reading the default branch (up to ${GIT_TIMEOUT:-30} seconds)..."
@@ -74,7 +104,9 @@ fi
 
 # ---- private repositories only: a patch discloses the vulnerability to everyone who can
 # read the repository. patch-to-pr checks again before every write-back.
-if read_creds "$PLATFORM" "$NAME"; then
+if [ "$PLATFORM" = codecommit ]; then
+  :  # confirmed above with GetRepository
+elif read_creds "$PLATFORM" "$NAME"; then
   VIS="$(M_PLATFORM="$PLATFORM" M_REPO="$REPO" M_CLONE_URL="$CLONE_URL" M_API_BASE="$API_BASE" \
          GIT_PASS="$CRED_TOKEN" python3 -c '
 import os, sys
@@ -101,6 +133,14 @@ if [ -n "$EXISTING" ]; then
   OLD_URL="$(printf '%s' "$EXISTING" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("clone_url",""))')"
   [ "$OLD_URL" = "$CLONE_URL" ] || die "Name '$NAME' is already used by $OLD_URL; choose another with --name"
   echo "Already registered; updating it (the next pull uploads and scans it again)"
+fi
+
+if [ "$PLATFORM" = codecommit ]; then
+  if [ "$TAGGED" != "$PROJECT_NAME" ]; then
+    aws codecommit tag-resource --region "$CC_REGION" --resource-arn "$CC_ARN" \
+      --tags "continuum-connector=$PROJECT_NAME" || die "Cannot tag $CC_ARN"
+  fi
+  echo "Repository $CC_ARN is private and tagged continuum-connector=$PROJECT_NAME"
 fi
 
 M_NAME="$NAME" M_PLATFORM="$PLATFORM" M_REPO="$REPO" M_CLONE_URL="$CLONE_URL" M_BRANCH="$BRANCH" \

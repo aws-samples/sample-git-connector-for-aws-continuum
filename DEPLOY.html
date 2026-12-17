@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Git connector for AWS Continuum deployment guide: install, register repositories and verify results for Gitee or Yunxiao Codeup in three commands.">
+  <meta name="description" content="Git connector for AWS Continuum deployment guide: install, register repositories and verify results for Gitee, Yunxiao Codeup or AWS CodeCommit in three commands.">
   <title>Git connector for AWS Continuum · Deployment guide</title>
   <style>
     :root {
@@ -118,7 +118,7 @@
     }
     .hero .eyebrow { color: #f6a05a; font-size: 13px; font-weight: 700; letter-spacing: .06em; margin-bottom: 8px; }
     .hero p { color: #cfdde3; max-width: 680px; }
-    .picker { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 6px 0 4px; max-width: 760px; }
+    .picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 6px 0 4px; max-width: 960px; }
     .picker button {
       display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 16px;
       border: 2px solid rgba(255,255,255,.22); border-radius: 10px; background: rgba(255,255,255,.04);
@@ -228,8 +228,10 @@
     .values td:first-child { font-weight: 600; white-space: nowrap; }
 
     /* ---------- platform visibility ---------- */
-    body[data-platform="gitee"] [data-only="codeup"],
-    body[data-platform="codeup"] [data-only="gitee"] { display: none !important; }
+    /* data-only lists the platforms an element is for, e.g. data-only="gitee codeup" */
+    body[data-platform="gitee"] [data-only]:not([data-only~="gitee"]),
+    body[data-platform="codeup"] [data-only]:not([data-only~="codeup"]),
+    body[data-platform="codecommit"] [data-only]:not([data-only~="codecommit"]) { display: none !important; }
 
     .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
     .compare > div { padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); font-size: 14px; }
@@ -278,6 +280,7 @@
         <div class="switch-group" role="group" aria-label="Choose code platform">
           <button type="button" data-set-platform="gitee" aria-pressed="true">Gitee</button>
           <button type="button" data-set-platform="codeup" aria-pressed="false">Yunxiao Codeup</button>
+          <button type="button" data-set-platform="codecommit" aria-pressed="false">AWS CodeCommit</button>
         </div>
       </div>
       <a class="lang-link" href="DEPLOY_zh.html" hreflang="zh-CN" lang="zh-CN">中文</a>
@@ -317,10 +320,11 @@
       <section class="hero" id="overview">
         <div class="eyebrow">DEPLOYMENT GUIDE</div>
         <h1>Git connector for AWS Continuum deployment guide</h1>
-        <p>Five steps and three commands connect your repositories on <strong data-only="gitee">Gitee</strong><strong data-only="codeup">Yunxiao Codeup</strong> to AWS Continuum code vulnerability scanning. Choose your code platform first; the steps, commands and troubleshooting below switch to match.</p>
+        <p>Five steps and three commands connect your repositories on <strong data-only="gitee">Gitee</strong><strong data-only="codeup">Yunxiao Codeup</strong><strong data-only="codecommit">AWS CodeCommit</strong> to AWS Continuum code vulnerability scanning. Choose your code platform first; the steps, commands and troubleshooting below switch to match.</p>
         <div class="picker" role="group" aria-label="Choose code platform">
           <button type="button" data-set-platform="gitee" aria-pressed="true"><strong>Gitee</strong><span>gitee.com · PRs created automatically</span></button>
           <button type="button" data-set-platform="codeup" aria-pressed="false"><strong>Yunxiao Codeup</strong><span>codeup.aliyun.com / *.devops.aliyuncs.com · MRs created automatically</span></button>
+          <button type="button" data-set-platform="codecommit" aria-pressed="false"><strong>AWS CodeCommit</strong><span>git-codecommit.&lt;region&gt;.amazonaws.com · no token, IAM roles · PRs created automatically</span></button>
         </div>
         <div class="hero-stats">
           <div class="stat"><strong>About 35 minutes</strong><span>About 15 minutes hands-on; the rest is waiting for the scan</span></div>
@@ -338,7 +342,7 @@
         <div class="flow-node"><strong>Upload to S3</strong>Changed code is uploaded; a scan runs only when something changed</div>
         <div class="flow-node"><strong>Continuum scan</strong>Validates vulnerabilities, generates patches and regression tests</div>
         <div class="flow-node"><strong>Patch write-back</strong>Pushes a <code>continuum/&lt;issueId&gt;</code> branch after safety checks</div>
-        <div class="flow-node"><strong data-only="gitee">PR created + notification</strong><strong data-only="codeup">MR created + notification</strong>Email or chat bot asks for review</div>
+        <div class="flow-node"><strong data-only="gitee codecommit">PR created + notification</strong><strong data-only="codeup">MR created + notification</strong>Email or chat bot asks for review</div>
       </div>
 
       <div class="note" style="margin-top:22px">
@@ -352,7 +356,7 @@
       <section class="card step" id="s1" data-step="s1">
         <div class="step-head">
           <div class="step-index">1</div>
-          <div><h2>Prerequisites and token</h2><p class="lead">Check every item, then create a token on the code platform. Fix any item that is not met before you continue.</p></div>
+          <div><h2>Prerequisites and token</h2><p class="lead" data-only="gitee codeup">Check every item, then create a token on the code platform. Fix any item that is not met before you continue.</p><p class="lead" data-only="codecommit">Check every item. Fix any item that is not met before you continue. CodeCommit needs no token.</p></div>
           <div class="step-meta"><span class="badge">About 10 min</span><button class="done-btn" type="button" data-done="s1" aria-pressed="false">Mark done</button></div>
         </div>
 
@@ -366,6 +370,10 @@
           <li data-only="codeup"><label><input type="checkbox" data-check="codeup-role"><span>You have the <strong>Developer</strong> role or higher on the target repositories in your Yunxiao organization (can push branches and create MRs).</span></label></li>
           <li data-only="codeup"><label><input type="checkbox" data-check="codeup-ip"><span>If the organization has an <strong>IP allowlist</strong>, answer <code>y</code> to the fixed outbound IP question in step 2 and add the <code>EgressIp</code> it prints to the allowlist. Without it CodeBuild egress IPs are not fixed and clones fail with 403.</span></label></li>
           <li data-only="codeup"><label><input type="checkbox" data-check="codeup-push"><span>Repository → Settings → <strong>Push rules</strong> does not check commit emails. Patch commits are authored by <code>AWS Continuum Bot &lt;continuum-bot@noreply.local&gt;</code>.</span></label></li>
+          <li data-only="codecommit"><label><input type="checkbox" data-check="codecommit-account"><span>The repositories are in the <strong>same AWS account</strong> as the deployment, in any commercial Region. Repositories in another account, in China Regions (<code>amazonaws.com.cn</code>) or in GovCloud are not supported.</span></label></li>
+          <li data-only="codecommit"><label><input type="checkbox" data-check="codecommit-iam"><span>The AWS identity you run the scripts with can call <code>codecommit:GetRepository</code>, <code>ListTagsForResource</code> and <code>TagResource</code> on the repositories (an administrator can).</span></label></li>
+          <li data-only="codecommit"><label><input type="checkbox" data-check="codecommit-branch"><span>Each repository has at least one branch. An empty repository has no default branch to scan.</span></label></li>
+          <li data-only="codecommit"><label><input type="checkbox" data-check="codecommit-ci"><span>No CodePipeline or EventBridge rule runs on <strong>every</strong> branch of the repositories. They ignore <code>[skip ci]</code>, so pushing a <code>continuum/*</code> branch would trigger them.</span></label></li>
         </ul>
 
         <div data-only="gitee">
@@ -413,7 +421,34 @@
           <p>Use a personal access token, not the account password: write-back also uses the token to call the Yunxiao OpenAPI. It stops if it cannot confirm the repository is private; without the Merge requests permission it still pushes the branch and asks you to open the MR by hand.</p>
         </div>
 
-        <h3><span data-only="gitee">1.3</span><span data-only="codeup">1.5</span> Choose where to run the commands</h3>
+        <div data-only="codecommit">
+          <h3>1.2 Find the clone URL</h3>
+          <p>CodeCommit console → <strong>Repositories</strong> → <strong>Clone URL</strong> → <strong>Clone HTTPS</strong>. The scripts recognize both forms below. The Region comes from the URL, so a repository in another Region than the deployment works:</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Form</th><th>Example</th></tr></thead>
+              <tbody>
+                <tr><td>HTTPS clone URL</td><td><code>https://git-codecommit.&lt;region&gt;.amazonaws.com/v1/repos/&lt;repo&gt;</code></td></tr>
+                <tr><td>git-remote-codecommit</td><td><code>codecommit::&lt;region&gt;://&lt;repo&gt;</code> (a <code>&lt;profile&gt;@</code> prefix is ignored)</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>1.3 No token: how access works</h3>
+          <p>CodeCommit needs no token and no stored credentials. Both CodeBuild projects use their own IAM role through <a href="https://docs.aws.amazon.com/codecommit/latest/userguide/setting-up-https-unixes.html" target="_blank" rel="noopener"><code>aws codecommit credential-helper</code></a>, and patch-to-pr opens pull requests with <code>CreatePullRequest</code>.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Role</th><th>CodeCommit permissions</th></tr></thead>
+              <tbody>
+                <tr><td><code>continuum-connector-patch-to-pr</code></td><td><code>GetRepository</code>, <code>GitPull</code>, <code>GitPush</code>, <code>CreatePullRequest</code>, only on repositories tagged <code>continuum-connector=continuum-connector</code> (the deployment name). An explicit Deny refuses <code>GitPush</code> to any reference other than <code>refs/heads/continuum/*</code> (<a href="https://docs.aws.amazon.com/codecommit/latest/userguide/how-to-conditional-branch.html" target="_blank" rel="noopener"><code>codecommit:References</code></a>), so the target branch and tags cannot be pushed. No merge permission</td></tr>
+                <tr><td><code>continuum-connector-repo-sync</code></td><td><code>GitPull</code> only, on the same tagged repositories</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Step 4 adds the tag. A tag instead of a list of repository ARNs means registering a repository needs no stack update. The trade-off: anyone who can tag CodeCommit repositories in the account can extend the roles to another repository; patches are still written back only to repositories registered in the bucket. Every CodeCommit repository is private, so write-back confirms the repository with <code>GetRepository</code> instead of reading a visibility setting.</p>
+        </div>
+
+        <h3><span data-only="gitee">1.3</span><span data-only="codeup">1.5</span><span data-only="codecommit">1.4</span> Choose where to run the commands</h3>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Option</th><th>Preparation</th></tr></thead>
@@ -424,7 +459,7 @@
           </table>
         </div>
         <div class="code"><div class="code-label">Get the code and enter the directory</div><pre><code>git clone https://github.com/aws-samples/sample-git-connector-for-aws-continuum.git &amp;&amp; cd sample-git-connector-for-aws-continuum</code></pre></div>
-        <div class="note warn">Treat the token like a password; do not paste it into chats or email. The script in step 2 asks for it and stores it directly in AWS Secrets Manager.</div>
+        <div class="note warn" data-only="gitee codeup">Treat the token like a password; do not paste it into chats or email. The script in step 2 asks for it and stores it directly in AWS Secrets Manager.</div>
       </section>
 
       <!-- ================= 2 ================= -->
@@ -441,6 +476,12 @@ aws s3 rm s3://$BUCKET/meta/<span class="ph">&lt;gitee-repo-name&gt;</span>.json
 aws s3 rm s3://$BUCKET/code/<span class="ph">&lt;gitee-repo-name&gt;</span>.zip  --region us-east-1
 aws s3 rm s3://$BUCKET/context/<span class="ph">&lt;gitee-repo-name&gt;</span>/ --recursive --region us-east-1</code></pre></div>
       </div>
+      <div class="note tip" data-only="codecommit">
+        <strong>Already deployed for Gitee or Codeup? Skip steps 2 and 3</strong>
+        <p>CodeCommit needs no credentials. Deploy once with the updated code so the roles get the CodeCommit permissions, then go to step 4:</p>
+        <div class="code"><pre><code>scripts/deploy.sh params.env</code></pre></div>
+        <p>Each scan covers every registered repository in the environment (10 by default). To test CodeCommit alone, unregister the other repositories first: delete their <code>meta/&lt;name&gt;.json</code>, <code>code/&lt;name&gt;.zip</code> and <code>context/&lt;name&gt;/</code> in the bucket, as in <a href="#cleanup">Cleanup</a>.</p>
+      </div>
 
       <section class="card step" id="s2" data-step="s2">
         <div class="step-head">
@@ -448,7 +489,7 @@ aws s3 rm s3://$BUCKET/context/<span class="ph">&lt;gitee-repo-name&gt;</span>/ 
           <div><h2>Install with one command</h2><p class="lead">Answer a few questions; the script deploys the stack, stores credentials, creates the Continuum environment and enables the scheduled pull.</p></div>
           <div class="step-meta"><span class="badge">About 8 min</span><button class="done-btn" type="button" data-done="s2" aria-pressed="false">Mark done</button></div>
         </div>
-        <div class="code"><pre><code>scripts/install.sh</code></pre></div>
+        <div class="code"><pre><code>scripts/install.sh<span data-only="codecommit"> --skip-credentials</span></code></pre></div>
         <p>Answer the prompts in order. Press Enter to accept the default shown in brackets:</p>
         <div class="table-wrap">
           <table>
@@ -462,12 +503,13 @@ aws s3 rm s3://$BUCKET/context/<span class="ph">&lt;gitee-repo-name&gt;</span>/ 
               <tr><td><code>Continue?</code></td><td>Check the account and Region, then press Enter</td></tr>
               <tr data-only="gitee"><td><code>Code platform</code></td><td><code>1</code> (Gitee)</td></tr>
               <tr data-only="codeup"><td><code>Code platform</code></td><td><code>2</code> (Yunxiao Codeup)</td></tr>
+              <tr data-only="codecommit"><td><code>Warning: No platform credentials yet</code></td><td>Not a question. <code>--skip-credentials</code> skips the credentials stage; CodeCommit needs none, so ignore this warning</td></tr>
               <tr data-only="gitee"><td><code>Gitee username</code></td><td>Your Gitee username from step 1.2</td></tr>
               <tr data-only="codeup"><td><code>Login account</code></td><td>The login account from step 1.3 (not the group name)</td></tr>
-              <tr><td><code>HTTPS clone URL of a repository to verify the credentials</code></td><td>The HTTPS <strong>clone URL</strong> (ending in <code>.git</code>) of a repository you will scan. The script checks that the token can read it, waiting up to 30 seconds. Leave empty to skip</td></tr>
+              <tr data-only="gitee codeup"><td><code>HTTPS clone URL of a repository to verify the credentials</code></td><td>The HTTPS <strong>clone URL</strong> (ending in <code>.git</code>) of a repository you will scan. The script checks that the token can read it, waiting up to 30 seconds. Leave empty to skip</td></tr>
               <tr data-only="gitee"><td><code>Paste the gitee token</code></td><td>Paste the private token (input is hidden)</td></tr>
               <tr data-only="codeup"><td><code>Paste the codeup token</code></td><td>Paste the personal access token (input is hidden)</td></tr>
-              <tr><td><code>Add another platform?</code></td><td>Press Enter to skip</td></tr>
+              <tr data-only="gitee codeup"><td><code>Add another platform?</code></td><td>Press Enter to skip</td></tr>
             </tbody>
           </table>
         </div>
@@ -525,18 +567,20 @@ Created environment: 01a2000000000000000000000000e0e1
         <div class="code"><pre><code>scripts/register-repo.sh <span class="ph">&lt;HTTPS clone URL&gt;</span> --scan-now</code></pre></div>
         <p>Use the URL from <strong>Clone/Download → HTTPS</strong> on the repository page, <strong>without a username</strong>. The script:</p>
         <ul>
-          <li>detects the platform from the domain: <code data-only="gitee">gitee.com → gitee</code><code data-only="codeup">codeup.aliyun.com or *.devops.aliyuncs.com/codeup → codeup</code>;</li>
+          <li>detects the platform from the domain: <code data-only="gitee">gitee.com → gitee</code><code data-only="codeup">codeup.aliyun.com or *.devops.aliyuncs.com/codeup → codeup</code><code data-only="codecommit">git-codecommit.&lt;region&gt;.amazonaws.com or codecommit::&lt;region&gt;:// → codecommit</code>;</li>
           <li>derives the repository path and name from the URL;</li>
-          <li>reads the remote default branch with the stored token, which also confirms the token can access the repository;</li>
+          <li data-only="gitee codeup">reads the remote default branch with the stored token, which also confirms the token can access the repository;</li>
+          <li data-only="codecommit">calls <code>GetRepository</code> with your AWS credentials, which confirms the repository exists in this account and gives its default branch;</li>
+          <li data-only="codecommit">tags the repository <code>continuum-connector=continuum-connector</code> (the deployment name) so the deployment's roles may use it. It stops if another deployment's tag is already there;</li>
           <li>with <code>--scan-now</code>, pulls the code and starts a scan right away instead of waiting for the schedule.</li>
         </ul>
-        <div class="code"><pre class="output"><code>Repository visibility: private
+        <div class="code"><pre class="output"><code><span data-only="gitee codeup">Repository visibility: private</span><span data-only="codecommit">Repository arn:aws:codecommit:us-east-1:123456789012:order-service is private and tagged continuum-connector=continuum-connector</span>
 Registered:
-  Name       <span class="ph" data-only="gitee">order-service</span><span class="ph" data-only="codeup">continuum-demo</span>
-  Platform   <span data-only="gitee">gitee</span><span data-only="codeup">codeup</span>
-  Repo       <span data-only="gitee">my-org/order-service</span><span data-only="codeup">codeup/&lt;group&gt;/continuum-demo</span>
-  Branch     master
-  Location   s3://continuum-connector-123456789012-us-east-1/meta/<span data-only="gitee">order-service</span><span data-only="codeup">continuum-demo</span>.json
+  Name       <span class="ph" data-only="gitee codecommit">order-service</span><span class="ph" data-only="codeup">continuum-demo</span>
+  Platform   <span data-only="gitee">gitee</span><span data-only="codeup">codeup</span><span data-only="codecommit">codecommit</span>
+  Repo       <span data-only="gitee">my-org/order-service</span><span data-only="codeup">codeup/&lt;group&gt;/continuum-demo</span><span data-only="codecommit">order-service</span>
+  Branch     <span data-only="gitee codeup">master</span><span data-only="codecommit">main</span>
+  Location   s3://continuum-connector-123456789012-us-east-1/meta/<span data-only="gitee codecommit">order-service</span><span data-only="codeup">continuum-demo</span>.json
 Started the pull and scan: continuum-connector-repo-sync:...
 Check the scan results with scripts/status.sh in about 20 minutes.</code></pre></div>
         <h4>Overriding detected values</h4>
@@ -545,7 +589,7 @@ Check the scan results with scripts/status.sh in about 20 minutes.</code></pre><
             <thead><tr><th>Option</th><th>Use</th></tr></thead>
             <tbody>
               <tr><td><code>--name</code></td><td>Use a different name. Required when two repositories share the last path segment<span data-only="codeup"> (for example, a Gitee repository with the same name is already registered)</span>. Letters, digits, <code>-</code>, <code>_</code> and <code>.</code> only</td></tr>
-              <tr><td><code>--branch</code></td><td>Scan another branch; <span data-only="gitee">PRs</span><span data-only="codeup">MRs</span> target this branch too. If the script cannot read the default branch, it stops and tells you to add this</td></tr>
+              <tr><td><code>--branch</code></td><td>Scan another branch; <span data-only="gitee codecommit">PRs</span><span data-only="codeup">MRs</span> target this branch too. If the script cannot read the default branch, it stops and tells you to add this</td></tr>
               <tr><td><code>--exclude</code></td><td>Directory not to upload, such as <code>--exclude test/fixtures</code>. Repeatable</td></tr>
               <tr data-only="gitee"><td><code>--api-base</code></td><td>Only for a <strong>private Gitee deployment</strong>, together with <code>--platform gitee</code>: <code>https://&lt;host&gt;/api/v5</code>. Leave unset for gitee.com</td></tr>
             </tbody>
@@ -558,7 +602,7 @@ Check the scan results with scripts/status.sh in about 20 minutes.</code></pre><
       <section class="card step" id="s5" data-step="s5">
         <div class="step-head">
           <div class="step-index">5</div>
-          <div><h2>Check the results</h2><p class="lead" data-only="gitee">A scan takes about 15–20 minutes. Setup is complete when PRs and notification emails arrive.</p><p class="lead" data-only="codeup">A scan takes about 15–20 minutes. Setup is complete when MRs and notification emails arrive.</p></div>
+          <div><h2>Check the results</h2><p class="lead" data-only="gitee codecommit">A scan takes about 15–20 minutes. Setup is complete when PRs and notification emails arrive.</p><p class="lead" data-only="codeup">A scan takes about 15–20 minutes. Setup is complete when MRs and notification emails arrive.</p></div>
           <div class="step-meta"><span class="badge">About 20 min</span><button class="done-btn" type="button" data-done="s5" aria-pressed="false">Mark done</button></div>
         </div>
         <div class="code"><pre><code>scripts/status.sh</code></pre></div>
@@ -566,7 +610,7 @@ Check the scan results with scripts/status.sh in about 20 minutes.</code></pre><
         <div class="code"><pre class="output"><code>== Email subscription
 <span class="ph">zhangsan@example.com</span>: confirmed
 == Registered repositories
-  <span data-only="gitee">order-service            gitee   master     c4947379e134</span><span data-only="codeup">continuum-demo           codeup  master     c4947379e134</span>
+  <span data-only="gitee">order-service            gitee   master     c4947379e134</span><span data-only="codeup">continuum-demo           codeup  master     c4947379e134</span><span data-only="codecommit">order-service            codecommit main       c4947379e134</span>
 == Last pull (repo-sync)
   2026-12-07 10:00:00  succeeded
 == Scans
@@ -585,6 +629,8 @@ Check the scan results with scripts/status.sh in about 20 minutes.</code></pre><
               <tr data-only="gitee"><td>Email</td><td>One <code>[Continuum] PR created: &lt;repo&gt;</code> message per PR</td></tr>
               <tr data-only="codeup"><td>Codeup repository → 合并请求 (Merge requests)</td><td>MRs titled <code>[skip ci] fix: AWS Continuum &lt;issueId&gt;</code> from branch <code>continuum/&lt;issueId&gt;</code></td></tr>
               <tr data-only="codeup"><td>Email</td><td>One <code>[Continuum] PR created: &lt;repo&gt;</code> message per MR, with the MR link</td></tr>
+              <tr data-only="codecommit"><td>CodeCommit console → Repositories → the repository → Pull requests</td><td>Open PRs titled <code>[skip ci] fix: AWS Continuum &lt;issueId&gt;</code> from branch <code>continuum/&lt;issueId&gt;</code> into the registered branch</td></tr>
+              <tr data-only="codecommit"><td>Email</td><td>One <code>[Continuum] PR created: &lt;repo&gt;</code> message per PR, with the console link to the PR</td></tr>
               <tr><td>Continuum console → Code vulnerabilities → Issues</td><td>Name, severity, validation evidence and fix description for each vulnerability; issue IDs match the branch names</td></tr>
             </tbody>
           </table>
@@ -601,11 +647,19 @@ Check the scan results with scripts/status.sh in about 20 minutes.</code></pre><
           </ol>
         </div>
 
-        <h3>When reviewing <span data-only="gitee">PRs</span><span data-only="codeup">MRs</span></h3>
+        <div data-only="codecommit">
+          <h3>If a PR was not created</h3>
+          <p>PRs are created with <a href="https://docs.aws.amazon.com/codecommit/latest/APIReference/API_CreatePullRequest.html" target="_blank" rel="noopener">CreatePullRequest</a>. When that call fails, the branch is still pushed and you receive <code>[Continuum] Branch pushed, open PR manually: &lt;repo&gt;</code> with the reason. Open the PR for that branch by hand: CodeCommit console → the repository → <strong>Pull requests</strong> → <strong>Create pull request</strong>, destination the registered branch, source <code>continuum/&lt;issueId&gt;</code>. Or:</p>
+          <div class="code"><pre><code>aws codecommit create-pull-request --region <span class="ph">us-east-1</span> \
+  --title "[skip ci] fix: AWS Continuum <span class="ph">&lt;issueId&gt;</span>" \
+  --targets repositoryName=<span class="ph">order-service</span>,sourceReference=continuum/<span class="ph">&lt;issueId&gt;</span>,destinationReference=<span class="ph">main</span></code></pre></div>
+        </div>
+
+        <h3>When reviewing <span data-only="gitee codecommit">PRs</span><span data-only="codeup">MRs</span></h3>
         <ul>
           <li>Continuum validated the patch and regression tests, but a <strong>human review</strong> is still required before merging.</li>
-          <li>Commits carry <code>[skip ci]</code>. <span data-only="gitee">CI that honors it is skipped; run CI manually after review.</span><span data-only="codeup">Yunxiao Flow ignores it, so limit Flow triggers to your main branch (see troubleshooting).</span></li>
-          <li>When several <span data-only="gitee">PRs</span><span data-only="codeup">MRs</span> change the same file, merging one makes the others conflict; resolve them one by one.</li>
+          <li>Commits carry <code>[skip ci]</code>. <span data-only="gitee">CI that honors it is skipped; run CI manually after review.</span><span data-only="codeup">Yunxiao Flow ignores it, so limit Flow triggers to your main branch (see troubleshooting).</span><span data-only="codecommit">CodePipeline and EventBridge rules ignore it. A pipeline whose CodeCommit source watches only your main branch is not triggered; run it after merging.</span></li>
+          <li>When several <span data-only="gitee codecommit">PRs</span><span data-only="codeup">MRs</span> change the same file, merging one makes the others conflict; resolve them one by one.</li>
         </ul>
         <div class="note ok"><strong>Setup complete</strong>From now on the connector pulls, scans and writes back on the schedule you chose.</div>
       </section>
@@ -625,7 +679,8 @@ Check the scan results with scripts/status.sh in about 20 minutes.</code></pre><
               <tr><td>Scan even without code changes</td><td>Add <code>--environment-variables-override name=FORCE_SCAN,value=1,type=PLAINTEXT</code> to the command above</td></tr>
               <tr data-only="gitee"><td>Rotate the token</td><td><code>scripts/set-credentials.sh gitee &lt;username&gt;</code>, paste the new token when asked; takes effect immediately</td></tr>
               <tr data-only="codeup"><td>Rotate the token</td><td><code>scripts/set-credentials.sh codeup &lt;login account&gt;</code>, paste the new token when asked; takes effect immediately</td></tr>
-              <tr><td>Use a separate account for one repository</td><td><code>scripts/set-credentials.sh <span data-only="gitee">gitee</span><span data-only="codeup">codeup</span> &lt;username&gt; --repo &lt;repo-name&gt;</code></td></tr>
+              <tr data-only="gitee codeup"><td>Use a separate account for one repository</td><td><code>scripts/set-credentials.sh <span data-only="gitee">gitee</span><span data-only="codeup">codeup</span> &lt;username&gt; --repo &lt;repo-name&gt;</code></td></tr>
+              <tr data-only="codecommit"><td>Stop using a repository</td><td>Delete <code>meta/&lt;name&gt;.json</code> in the bucket, then remove the tag so the roles lose access: <code>aws codecommit untag-resource --region &lt;region&gt; --resource-arn &lt;repository ARN&gt; --tag-keys continuum-connector</code></td></tr>
               <tr><td>View stored credentials</td><td><code>scripts/set-credentials.sh --show</code> (shows only the last 4 characters of each token)</td></tr>
               <tr><td>Also notify a chat group</td><td><code>scripts/set-credentials.sh --webhook wecom '&lt;webhook URL&gt;'</code> (<code>dingtalk</code> / <code>feishu</code> likewise; <code>--webhook none</code> turns it off)</td></tr>
               <tr><td>Pause scheduled scans</td><td><code>aws events disable-rule --name continuum-connector-repo-sync --region us-east-1</code></td></tr>
@@ -650,7 +705,7 @@ Check the scan results with scripts/status.sh in about 20 minutes.</code></pre><
         </div>
         <div class="note tip">
           <strong>Scan frequency</strong>
-          Continuum scans the full code each time and does not know whether a <span data-only="gitee">PR</span><span data-only="codeup">MR</span> was merged, so an unfixed vulnerability is reported again with a new issue ID and produces a duplicate branch. Work through one round before enabling or resuming scheduled scans.
+          Continuum scans the full code each time and does not know whether a <span data-only="gitee codecommit">PR</span><span data-only="codeup">MR</span> was merged, so an unfixed vulnerability is reported again with a new issue ID and produces a duplicate branch. Work through one round before enabling or resuming scheduled scans.
         </div>
       </section>
 
@@ -682,6 +737,22 @@ aws logs tail /aws/codebuild/continuum-connector-patch-to-pr --since 2h --region
               <tr><td>Push fails with <code>protected branch</code></td><td>A branch protection rule covers <code>continuum/*</code> (for example a <code>*</code> wildcard)</td><td>Adjust the rule so developers can push <code>continuum/*</code></td></tr>
               <tr><td>Pushing a <code>continuum/*</code> branch triggers a Flow pipeline</td><td>Flow triggers on branches and ignores <code>[skip ci]</code></td><td>Pipeline → trigger settings → limit the branch filter to <code>master</code></td></tr>
               <tr><td>You receive <code>Branch pushed, open PR manually</code></td><td>The Yunxiao OpenAPI call that creates the MR failed; the message gives the reason. <code>HTTP 401</code> or <code>403</code> usually means the token lacks Merge requests read/write</td><td>Create a token with both permissions (step 1.4) and save it with <code>scripts/set-credentials.sh codeup &lt;login account&gt;</code>. Open the MR for the branch already pushed by hand, as described in step 5</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 data-only="codecommit">CodeCommit</h3>
+        <div class="table-wrap" data-only="codecommit">
+          <table>
+            <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+            <tbody>
+              <tr><td><code>register-repo.sh</code> says <code>Cannot read CodeCommit repository</code></td><td>Wrong name or Region in the URL, the repository is in another AWS account, or your identity lacks <code>codecommit:GetRepository</code></td><td>Copy the URL from the console (Clone HTTPS). Run the script with credentials for the account that holds both the deployment and the repository</td></tr>
+              <tr><td><code>register-repo.sh</code> says the CodeCommit Region <code>is not supported</code></td><td>The URL is in a China Region (<code>amazonaws.com.cn</code>) or GovCloud. The deployment is in the <code>aws</code> partition, and IAM credentials do not work across partitions</td><td>Not supported</td></tr>
+              <tr><td><code>register-repo.sh</code> says the repository <code>belongs to deployment '…'</code></td><td>Another deployment in this account already tagged it</td><td>Use that deployment. If it no longer exists, remove its tag with <code>aws codecommit untag-resource … --tag-keys continuum-connector</code> and register again</td></tr>
+              <tr><td><code>register-repo.sh</code> says the repository <code>has no branch yet</code></td><td>The repository is empty</td><td>Push code first, then register</td></tr>
+              <tr><td>A notification says <code>GetRepository failed … AccessDenied</code>, or repo-sync fails to clone with <code>403</code></td><td>The <code>continuum-connector</code> tag was removed or changed, or the stack was deployed before CodeCommit support was added</td><td>Run <code>scripts/register-repo.sh &lt;URL&gt;</code> again to restore the tag. After updating the code, run <code>scripts/deploy.sh params.env</code></td></tr>
+              <tr><td>You receive <code>Branch pushed, open PR manually</code></td><td><code>CreatePullRequest</code> failed; the message gives the reason, such as a service quota or another policy that denies it</td><td>Open the PR for the branch already pushed by hand, as described in step 5</td></tr>
+              <tr><td>Pushing a <code>continuum/*</code> branch starts a pipeline</td><td>A CodePipeline trigger or EventBridge rule matches every branch and ignores <code>[skip ci]</code></td><td>Limit the trigger or rule to your main branch</td></tr>
             </tbody>
           </table>
         </div>
@@ -732,6 +803,24 @@ aws s3 rm s3://$BUCKET/context/<span class="ph">continuum-demo</span>/ --recursi
           </ol>
         </div>
 
+        <div data-only="codecommit">
+          <h3>Remove only the CodeCommit test (keep the deployment)</h3>
+          <ol class="steps">
+            <li>Unregister the repository so the scheduled pull skips it:
+              <div class="code"><pre><code>BUCKET=$(aws cloudformation describe-stacks --stack-name continuum-connector --region us-east-1 \
+  --query "Stacks[0].Outputs[?OutputKey=='BucketName'].OutputValue" --output text)
+aws s3 rm s3://$BUCKET/meta/<span class="ph">order-service</span>.json --region us-east-1
+aws s3 rm s3://$BUCKET/code/<span class="ph">order-service</span>.zip  --region us-east-1
+aws s3 rm s3://$BUCKET/context/<span class="ph">order-service</span>/ --recursive --region us-east-1</code></pre></div>
+            </li>
+            <li>Remove the tag so the deployment's roles lose access:
+              <div class="code"><pre><code>aws codecommit untag-resource --region <span class="ph">us-east-1</span> --tag-keys continuum-connector \
+  --resource-arn $(aws codecommit get-repository --region <span class="ph">us-east-1</span> --repository-name <span class="ph">order-service</span> --query repositoryMetadata.Arn --output text)</code></pre></div>
+            </li>
+            <li>Close the open PRs and delete the <code>continuum/*</code> branches in the CodeCommit console.</li>
+          </ol>
+        </div>
+
         <h3>Delete the whole deployment</h3>
         <div class="note danger">
           <strong>This deletes scan results and patches</strong>
@@ -748,8 +837,9 @@ aws cloudformation delete-stack --stack-name continuum-connector
 aws cloudformation wait stack-delete-complete --stack-name continuum-connector</code></pre></div>
         <ul>
           <li>The S3 bucket (and, with <code>EncryptionMode=SSE-KMS</code>, the KMS key) is <strong>retained</strong> when the stack is deleted. When you no longer need it: S3 console → select the bucket → <strong>Empty</strong> (all versions) → <strong>Delete</strong>. For the key, after the bucket is gone: KMS console → <strong>Customer managed keys</strong> → the key whose description starts with <code>continuum-connector</code> → <strong>Schedule key deletion</strong>.</li>
-          <li>Branches and <span data-only="gitee">PRs</span><span data-only="codeup">MRs</span> already created on the platform are not deleted; clean them up manually if needed.</li>
-          <li>Delete tokens you no longer use on the code platform.</li>
+          <li>Branches and <span data-only="gitee codecommit">PRs</span><span data-only="codeup">MRs</span> already created on the platform are not deleted; clean them up manually if needed.</li>
+          <li data-only="gitee codeup">Delete tokens you no longer use on the code platform.</li>
+          <li data-only="codecommit">Remove the <code>continuum-connector</code> tag from the CodeCommit repositories (see above). The roles are deleted with the stack, so the tag no longer grants anything, but it would block registering the repository with a new deployment of another name.</li>
         </ul>
       </section>
 
@@ -759,7 +849,7 @@ aws cloudformation wait stack-delete-complete --stack-name continuum-connector</
         <p>To control or debug each stage of <code>install.sh</code>:</p>
         <div class="code"><pre><code>cp params.example.env params.env          # set ExternalId (openssl rand -hex 16), NotificationEmail
 scripts/deploy.sh params.env              # 1. create resources and publish the write-back code
-scripts/set-credentials.sh gitee &lt;username&gt;   # 2. store credentials (Codeup: codeup &lt;login account&gt;)
+scripts/set-credentials.sh gitee &lt;username&gt;   # 2. store credentials (Codeup: codeup &lt;login account&gt;; CodeCommit: skip)
 uv run --with boto3 python scripts/setup_continuum.py --stack-name continuum-connector --region us-east-1   # 3. integration + environment
 # 4. put the returned environmentId into EnvironmentId= in params.env
 scripts/deploy.sh params.env              # 5. scope scan permissions and enable the scheduled pull</code></pre></div>
@@ -817,7 +907,7 @@ scripts/deploy.sh params.env              # 5. scope scan permissions and enable
       document.querySelectorAll('[data-set-platform]').forEach(function (b) {
         b.addEventListener('click', function () { setPlatform(b.dataset.setPlatform); });
       });
-      var fromHash = /platform=(gitee|codeup)/.exec(location.search + location.hash);
+      var fromHash = /platform=(gitee|codeup|codecommit)/.exec(location.search + location.hash);
       setPlatform(fromHash ? fromHash[1] : (state.platform || 'gitee'));
 
       // checklist
