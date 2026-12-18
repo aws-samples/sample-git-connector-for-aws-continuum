@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Git connector for AWS Continuum 部署指南：按 Gitee 或云效 Codeup 用 3 条命令完成安装、仓库登记与结果验证。">
+  <meta name="description" content="Git connector for AWS Continuum 部署指南：按 Gitee、云效 Codeup 或 AWS CodeCommit 用 3 条命令完成安装、仓库登记与结果验证。">
   <title>Git connector for AWS Continuum · 部署指南</title>
   <style>
     :root {
@@ -118,7 +118,7 @@
     }
     .hero .eyebrow { color: #f6a05a; font-size: 13px; font-weight: 700; letter-spacing: .06em; margin-bottom: 8px; }
     .hero p { color: #cfdde3; max-width: 680px; }
-    .picker { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 6px 0 4px; max-width: 760px; }
+    .picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 6px 0 4px; max-width: 960px; }
     .picker button {
       display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 16px;
       border: 2px solid rgba(255,255,255,.22); border-radius: 10px; background: rgba(255,255,255,.04);
@@ -228,8 +228,10 @@
     .values td:first-child { font-weight: 600; white-space: nowrap; }
 
     /* ---------- platform visibility ---------- */
-    body[data-platform="gitee"] [data-only="codeup"],
-    body[data-platform="codeup"] [data-only="gitee"] { display: none !important; }
+    /* data-only 列出元素适用的平台，例如 data-only="gitee codeup" */
+    body[data-platform="gitee"] [data-only]:not([data-only~="gitee"]),
+    body[data-platform="codeup"] [data-only]:not([data-only~="codeup"]),
+    body[data-platform="codecommit"] [data-only]:not([data-only~="codecommit"]) { display: none !important; }
 
     .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
     .compare > div { padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); font-size: 14px; }
@@ -278,6 +280,7 @@
         <div class="switch-group" role="group" aria-label="选择代码平台">
           <button type="button" data-set-platform="gitee" aria-pressed="true">Gitee</button>
           <button type="button" data-set-platform="codeup" aria-pressed="false">云效 Codeup</button>
+          <button type="button" data-set-platform="codecommit" aria-pressed="false">AWS CodeCommit</button>
         </div>
       </div>
       <a class="lang-link" href="DEPLOY.html" hreflang="en" lang="en">English</a>
@@ -317,10 +320,11 @@
       <section class="hero" id="overview">
         <div class="eyebrow">DEPLOYMENT GUIDE</div>
         <h1>Git connector for AWS Continuum 部署指南</h1>
-        <p>5 个步骤、3 条命令，把 <strong data-only="gitee">Gitee</strong><strong data-only="codeup">云效 Codeup</strong> 上的代码仓库接入 AWS Continuum 漏洞扫描。先选你的代码平台，下面的步骤、命令和排错会切换成对应平台的内容。</p>
+        <p>5 个步骤、3 条命令，把 <strong data-only="gitee">Gitee</strong><strong data-only="codeup">云效 Codeup</strong><strong data-only="codecommit">AWS CodeCommit</strong> 上的代码仓库接入 AWS Continuum 漏洞扫描。先选你的代码平台，下面的步骤、命令和排错会切换成对应平台的内容。</p>
         <div class="picker" role="group" aria-label="选择代码平台">
           <button type="button" data-set-platform="gitee" aria-pressed="true"><strong>Gitee</strong><span>gitee.com · 自动创建 PR</span></button>
           <button type="button" data-set-platform="codeup" aria-pressed="false"><strong>云效 Codeup</strong><span>codeup.aliyun.com / *.devops.aliyuncs.com · 自动创建 MR</span></button>
+          <button type="button" data-set-platform="codecommit" aria-pressed="false"><strong>AWS CodeCommit</strong><span>git-codecommit.&lt;region&gt;.amazonaws.com · 不用令牌，用 IAM 角色 · 自动创建 PR</span></button>
         </div>
         <div class="hero-stats">
           <div class="stat"><strong>约 35 分钟</strong><span>动手约 15 分钟，其余是等待扫描</span></div>
@@ -338,7 +342,7 @@
         <div class="flow-node"><strong>上传 S3</strong>代码有变化才上传并触发扫描</div>
         <div class="flow-node"><strong>Continuum 扫描</strong>验证漏洞，生成补丁和回归测试</div>
         <div class="flow-node"><strong>补丁回写</strong>安全检查后推送 <code>continuum/&lt;issueId&gt;</code> 分支</div>
-        <div class="flow-node"><strong data-only="gitee">自动建 PR + 通知</strong><strong data-only="codeup">自动建 MR + 通知</strong>邮件 / 群机器人提醒评审</div>
+        <div class="flow-node"><strong data-only="gitee codecommit">自动建 PR + 通知</strong><strong data-only="codeup">自动建 MR + 通知</strong>邮件 / 群机器人提醒评审</div>
       </div>
 
       <div class="note" style="margin-top:22px">
@@ -352,7 +356,7 @@
       <section class="card step" id="s1" data-step="s1">
         <div class="step-head">
           <div class="step-index">1</div>
-          <div><h2>确认条件、准备令牌</h2><p class="lead">逐项打勾，再在代码平台生成令牌。有一项不满足，先解决再往下做。</p></div>
+          <div><h2>确认条件、准备令牌</h2><p class="lead" data-only="gitee codeup">逐项打勾，再在代码平台生成令牌。有一项不满足，先解决再往下做。</p><p class="lead" data-only="codecommit">逐项打勾。有一项不满足，先解决再往下做。CodeCommit 不需要令牌。</p></div>
           <div class="step-meta"><span class="badge">约 10 分钟</span><button class="done-btn" type="button" data-done="s1" aria-pressed="false">标记完成</button></div>
         </div>
 
@@ -366,6 +370,10 @@
           <li data-only="codeup"><label><input type="checkbox" data-check="codeup-role"><span>你在云效组织中是目标仓库的<strong>开发者</strong>或以上角色（能推分支、建 MR）。</span></label></li>
           <li data-only="codeup"><label><input type="checkbox" data-check="codeup-ip"><span>组织开了 <strong>IP 白名单</strong>时，第 2 步“固定出口 IP”一问回答 <code>y</code>，再把脚本输出的 <code>EgressIp</code> 加进白名单。不开这个选项，CodeBuild 出口 IP 不固定，clone 会报 403。</span></label></li>
           <li data-only="codeup"><label><input type="checkbox" data-check="codeup-push"><span>仓库 → 设置 → <strong>推送规则</strong>没有校验提交邮箱。补丁提交作者是 <code>AWS Continuum Bot &lt;continuum-bot@noreply.local&gt;</code>。</span></label></li>
+          <li data-only="codecommit"><label><input type="checkbox" data-check="codecommit-account"><span>仓库和部署在<strong>同一个 AWS 账号</strong>里，可以在任意商业 Region。其他账号的仓库、中国区（<code>amazonaws.com.cn</code>）和 GovCloud 的仓库不支持。</span></label></li>
+          <li data-only="codecommit"><label><input type="checkbox" data-check="codecommit-iam"><span>运行脚本用的 AWS 身份能对这些仓库调用 <code>codecommit:GetRepository</code>、<code>ListTagsForResource</code> 和 <code>TagResource</code>（管理员可以）。</span></label></li>
+          <li data-only="codecommit"><label><input type="checkbox" data-check="codecommit-branch"><span>每个仓库至少有一个分支。空仓库没有可扫描的默认分支。</span></label></li>
+          <li data-only="codecommit"><label><input type="checkbox" data-check="codecommit-ci"><span>没有在仓库<strong>所有</strong>分支上触发的 CodePipeline 或 EventBridge 规则。它们不认 <code>[skip ci]</code>，推 <code>continuum/*</code> 分支会触发它们。</span></label></li>
         </ul>
 
         <div data-only="gitee">
@@ -413,7 +421,34 @@
           <p>请用个人访问令牌，不要用账号密码：回写时还会用令牌调用云效 OpenAPI。确认不了仓库是私有的就不会回写；缺“合并请求”权限时仍会推分支，并通知你手动建 MR。</p>
         </div>
 
-        <h3><span data-only="gitee">1.3</span><span data-only="codeup">1.5</span> 选一个执行命令的地方</h3>
+        <div data-only="codecommit">
+          <h3>1.2 找到克隆地址</h3>
+          <p>CodeCommit 控制台 → <strong>存储库</strong> → <strong>克隆 URL</strong> → <strong>克隆 HTTPS</strong>。脚本认下面两种写法。Region 从地址里读取，所以仓库和部署不在同一个 Region 也能用：</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>写法</th><th>地址示例</th></tr></thead>
+              <tbody>
+                <tr><td>HTTPS 克隆地址</td><td><code>https://git-codecommit.&lt;region&gt;.amazonaws.com/v1/repos/&lt;仓库名&gt;</code></td></tr>
+                <tr><td>git-remote-codecommit</td><td><code>codecommit::&lt;region&gt;://&lt;仓库名&gt;</code>（带 <code>&lt;profile&gt;@</code> 前缀时忽略前缀）</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>1.3 不用令牌：访问方式</h3>
+          <p>CodeCommit 不需要令牌，也不保存任何凭证。两个 CodeBuild 项目用自己的 IAM 角色，通过 <a href="https://docs.aws.amazon.com/codecommit/latest/userguide/setting-up-https-unixes.html" target="_blank" rel="noopener"><code>aws codecommit credential-helper</code></a> 拉取和推送；patch-to-pr 用 <code>CreatePullRequest</code> 建 PR。</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>角色</th><th>CodeCommit 权限</th></tr></thead>
+              <tbody>
+                <tr><td><code>continuum-connector-patch-to-pr</code></td><td><code>GetRepository</code>、<code>GitPull</code>、<code>GitPush</code>、<code>CreatePullRequest</code>，只对带标签 <code>continuum-connector=continuum-connector</code>（部署名）的仓库生效。另有一条显式 Deny：拒绝推送 <code>refs/heads/continuum/*</code> 以外的任何引用（<a href="https://docs.aws.amazon.com/codecommit/latest/userguide/how-to-conditional-branch.html" target="_blank" rel="noopener"><code>codecommit:References</code></a>），所以推不了目标分支，也推不了标签。没有合并权限</td></tr>
+                <tr><td><code>continuum-connector-repo-sync</code></td><td>只有 <code>GitPull</code>，范围是同样带标签的仓库</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>标签由第 4 步添加。用标签而不用仓库 ARN 列表，登记仓库就不需要更新 stack。代价是：账号里能给 CodeCommit 仓库打标签的人，可以把角色的范围扩到别的仓库；不过补丁只会写回桶里登记过的仓库。CodeCommit 仓库都是私有的，所以回写前用 <code>GetRepository</code> 确认仓库，而不是读可见性设置。</p>
+        </div>
+
+        <h3><span data-only="gitee">1.3</span><span data-only="codeup">1.5</span><span data-only="codecommit">1.4</span> 选一个执行命令的地方</h3>
         <div class="table-wrap">
           <table>
             <thead><tr><th>方式</th><th>准备工作</th></tr></thead>
@@ -424,7 +459,7 @@
           </table>
         </div>
         <div class="code"><div class="code-label">下载代码并进入目录</div><pre><code>git clone https://github.com/aws-samples/sample-git-connector-for-aws-continuum.git &amp;&amp; cd sample-git-connector-for-aws-continuum</code></pre></div>
-        <div class="note warn">令牌等同于密码，不要发在聊天群或邮件里。第 2 步脚本会提示你粘贴，直接存进 AWS Secrets Manager。</div>
+        <div class="note warn" data-only="gitee codeup">令牌等同于密码，不要发在聊天群或邮件里。第 2 步脚本会提示你粘贴，直接存进 AWS Secrets Manager。</div>
       </section>
 
       <!-- ================= 2 ================= -->
@@ -441,6 +476,12 @@ aws s3 rm s3://$BUCKET/meta/<span class="ph">&lt;gitee仓库名&gt;</span>.json 
 aws s3 rm s3://$BUCKET/code/<span class="ph">&lt;gitee仓库名&gt;</span>.zip  --region us-east-1
 aws s3 rm s3://$BUCKET/context/<span class="ph">&lt;gitee仓库名&gt;</span>/ --recursive --region us-east-1</code></pre></div>
       </div>
+      <div class="note tip" data-only="codecommit">
+        <strong>已经按 Gitee 或 Codeup 部署过一套？跳过第 2、3 步</strong>
+        <p>CodeCommit 不需要凭证。用更新后的代码部署一次，角色才会有 CodeCommit 权限，然后直接做第 4 步：</p>
+        <div class="code"><pre><code>scripts/deploy.sh params.env</code></pre></div>
+        <p>一个环境每次扫描会扫所有已登记仓库（默认最多 10 个）。只想测 CodeCommit，先把其他仓库移出：删除桶里它们的 <code>meta/&lt;名称&gt;.json</code>、<code>code/&lt;名称&gt;.zip</code> 和 <code>context/&lt;名称&gt;/</code>，做法见<a href="#cleanup">清理与卸载</a>。</p>
+      </div>
 
       <section class="card step" id="s2" data-step="s2">
         <div class="step-head">
@@ -448,7 +489,7 @@ aws s3 rm s3://$BUCKET/context/<span class="ph">&lt;gitee仓库名&gt;</span>/ -
           <div><h2>一条命令完成安装</h2><p class="lead">回答几个问题，脚本完成部署、写入凭证、创建 Continuum 环境和启用定时拉取。</p></div>
           <div class="step-meta"><span class="badge">约 8 分钟</span><button class="done-btn" type="button" data-done="s2" aria-pressed="false">标记完成</button></div>
         </div>
-        <div class="code"><pre><code>scripts/install.sh</code></pre></div>
+        <div class="code"><pre><code>scripts/install.sh<span data-only="codecommit"> --skip-credentials</span></code></pre></div>
         <p>脚本的提示是英文，依次回答下面的问题，直接回车使用方括号里的默认值：</p>
         <div class="table-wrap">
           <table>
@@ -462,12 +503,13 @@ aws s3 rm s3://$BUCKET/context/<span class="ph">&lt;gitee仓库名&gt;</span>/ -
               <tr><td><code>Continue?</code>（继续？）</td><td>核对账号和 Region 后回车</td></tr>
               <tr data-only="gitee"><td><code>Code platform</code>（选择代码平台）</td><td><code>1</code>（Gitee）</td></tr>
               <tr data-only="codeup"><td><code>Code platform</code>（选择代码平台）</td><td><code>2</code>（云效 Codeup）</td></tr>
+              <tr data-only="codecommit"><td><code>Warning: No platform credentials yet</code>（提示，不是提问）</td><td><code>--skip-credentials</code> 跳过了凭证这一步；CodeCommit 不需要凭证，忽略这条提示即可</td></tr>
               <tr data-only="gitee"><td><code>Gitee username</code>（Gitee 用户名）</td><td>第 1.2 步的 Gitee 用户名</td></tr>
               <tr data-only="codeup"><td><code>Login account</code>（登录账号）</td><td>第 1.3 步的登录账号（不是代码组名）</td></tr>
-              <tr><td><code>HTTPS clone URL of a repository to verify the credentials</code>（验证用的仓库地址）</td><td>填一个要扫描的仓库的 HTTPS <strong>克隆地址</strong>（<code>.git</code> 结尾），脚本先验证令牌能读取它，最多等 30 秒；可留空跳过</td></tr>
+              <tr data-only="gitee codeup"><td><code>HTTPS clone URL of a repository to verify the credentials</code>（验证用的仓库地址）</td><td>填一个要扫描的仓库的 HTTPS <strong>克隆地址</strong>（<code>.git</code> 结尾），脚本先验证令牌能读取它，最多等 30 秒；可留空跳过</td></tr>
               <tr data-only="gitee"><td><code>Paste the gitee token</code>（令牌）</td><td>粘贴私人令牌（输入时不显示）</td></tr>
               <tr data-only="codeup"><td><code>Paste the codeup token</code>（令牌）</td><td>粘贴个人访问令牌（输入时不显示）</td></tr>
-              <tr><td><code>Add another platform?</code>（还要添加另一个平台吗？）</td><td>回车跳过</td></tr>
+              <tr data-only="gitee codeup"><td><code>Add another platform?</code>（还要添加另一个平台吗？）</td><td>回车跳过</td></tr>
             </tbody>
           </table>
         </div>
@@ -525,18 +567,20 @@ Created environment: 01a2000000000000000000000000e0e1
         <div class="code"><pre><code>scripts/register-repo.sh <span class="ph">&lt;HTTPS 克隆地址&gt;</span> --scan-now</code></pre></div>
         <p>地址用仓库页 <strong>克隆/下载 → HTTPS</strong> 显示的地址，<strong>不要带用户名</strong>。脚本自动完成：</p>
         <ul>
-          <li>按域名识别平台：<code data-only="gitee">gitee.com → gitee</code><code data-only="codeup">codeup.aliyun.com 或 *.devops.aliyuncs.com/codeup → codeup</code>；</li>
+          <li>按域名识别平台：<code data-only="gitee">gitee.com → gitee</code><code data-only="codeup">codeup.aliyun.com 或 *.devops.aliyuncs.com/codeup → codeup</code><code data-only="codecommit">git-codecommit.&lt;region&gt;.amazonaws.com 或 codecommit::&lt;region&gt;:// → codecommit</code>；</li>
           <li>从地址解析仓库路径和名称；</li>
-          <li>用已保存的令牌读取远端默认分支，顺便验证令牌能访问这个仓库；</li>
+          <li data-only="gitee codeup">用已保存的令牌读取远端默认分支，顺便验证令牌能访问这个仓库；</li>
+          <li data-only="codecommit">用你的 AWS 凭证调用 <code>GetRepository</code>，确认仓库在本账号里，并读取默认分支；</li>
+          <li data-only="codecommit">给仓库打标签 <code>continuum-connector=continuum-connector</code>（部署名），部署的角色才能访问它。仓库已经带着别的部署的标签时会停下；</li>
           <li><code>--scan-now</code>：登记后立即拉取代码并触发扫描，不用等定时。</li>
         </ul>
-        <div class="code"><pre class="output"><code>Repository visibility: private
+        <div class="code"><pre class="output"><code><span data-only="gitee codeup">Repository visibility: private</span><span data-only="codecommit">Repository arn:aws:codecommit:us-east-1:123456789012:order-service is private and tagged continuum-connector=continuum-connector</span>
 Registered:
-  Name       <span class="ph" data-only="gitee">order-service</span><span class="ph" data-only="codeup">continuum-demo</span>
-  Platform   <span data-only="gitee">gitee</span><span data-only="codeup">codeup</span>
-  Repo       <span data-only="gitee">my-org/order-service</span><span data-only="codeup">codeup/&lt;代码组&gt;/continuum-demo</span>
-  Branch     master
-  Location   s3://continuum-connector-123456789012-us-east-1/meta/<span data-only="gitee">order-service</span><span data-only="codeup">continuum-demo</span>.json
+  Name       <span class="ph" data-only="gitee codecommit">order-service</span><span class="ph" data-only="codeup">continuum-demo</span>
+  Platform   <span data-only="gitee">gitee</span><span data-only="codeup">codeup</span><span data-only="codecommit">codecommit</span>
+  Repo       <span data-only="gitee">my-org/order-service</span><span data-only="codeup">codeup/&lt;代码组&gt;/continuum-demo</span><span data-only="codecommit">order-service</span>
+  Branch     <span data-only="gitee codeup">master</span><span data-only="codecommit">main</span>
+  Location   s3://continuum-connector-123456789012-us-east-1/meta/<span data-only="gitee codecommit">order-service</span><span data-only="codeup">continuum-demo</span>.json
 Started the pull and scan: continuum-connector-repo-sync:...
 Check the scan results with scripts/status.sh in about 20 minutes.</code></pre></div>
         <h4>需要覆盖自动识别的值时</h4>
@@ -545,7 +589,7 @@ Check the scan results with scripts/status.sh in about 20 minutes.</code></pre><
             <thead><tr><th>参数</th><th>用途</th></tr></thead>
             <tbody>
               <tr><td><code>--name</code></td><td>换一个名字。两个仓库最后一段路径相同时必须用<span data-only="codeup">（例如与已登记的 Gitee 仓库重名）</span>。只能用字母、数字、<code>-</code>、<code>_</code>、<code>.</code></td></tr>
-              <tr><td><code>--branch</code></td><td>扫描另一个分支，<span data-only="gitee">PR</span><span data-only="codeup">MR</span> 也提到这个分支。读不到默认分支时脚本会提示加这个参数</td></tr>
+              <tr><td><code>--branch</code></td><td>扫描另一个分支，<span data-only="gitee codecommit">PR</span><span data-only="codeup">MR</span> 也提到这个分支。读不到默认分支时脚本会提示加这个参数</td></tr>
               <tr><td><code>--exclude</code></td><td>不上传的目录，如 <code>--exclude test/fixtures</code>，可重复</td></tr>
               <tr data-only="gitee"><td><code>--api-base</code></td><td>仅 <strong>Gitee 私有化部署</strong>需要，并同时加 <code>--platform gitee</code>：<code>https://&lt;域名&gt;/api/v5</code>。gitee.com 不填</td></tr>
             </tbody>
@@ -558,7 +602,7 @@ Check the scan results with scripts/status.sh in about 20 minutes.</code></pre><
       <section class="card step" id="s5" data-step="s5">
         <div class="step-head">
           <div class="step-index">5</div>
-          <div><h2>查看结果</h2><p class="lead" data-only="gitee">扫描约 15–20 分钟。看到自动创建的 PR 和通知邮件，即配置成功。</p><p class="lead" data-only="codeup">扫描约 15–20 分钟。看到自动创建的 MR 和通知邮件，即配置成功。</p></div>
+          <div><h2>查看结果</h2><p class="lead" data-only="gitee codecommit">扫描约 15–20 分钟。看到自动创建的 PR 和通知邮件，即配置成功。</p><p class="lead" data-only="codeup">扫描约 15–20 分钟。看到自动创建的 MR 和通知邮件，即配置成功。</p></div>
           <div class="step-meta"><span class="badge">约 20 分钟</span><button class="done-btn" type="button" data-done="s5" aria-pressed="false">标记完成</button></div>
         </div>
         <div class="code"><pre><code>scripts/status.sh</code></pre></div>
@@ -566,7 +610,7 @@ Check the scan results with scripts/status.sh in about 20 minutes.</code></pre><
         <div class="code"><pre class="output"><code>== Email subscription
 <span class="ph">zhangsan@example.com</span>: confirmed
 == Registered repositories
-  <span data-only="gitee">order-service            gitee   master     c4947379e134</span><span data-only="codeup">continuum-demo           codeup  master     c4947379e134</span>
+  <span data-only="gitee">order-service            gitee   master     c4947379e134</span><span data-only="codeup">continuum-demo           codeup  master     c4947379e134</span><span data-only="codecommit">order-service            codecommit main       c4947379e134</span>
 == Last pull (repo-sync)
   2026-12-07 10:00:00  succeeded
 == Scans
@@ -585,6 +629,8 @@ Check the scan results with scripts/status.sh in about 20 minutes.</code></pre><
               <tr data-only="gitee"><td>邮箱</td><td>每个 PR 一封 <code>[Continuum] PR created: &lt;仓库名&gt;</code></td></tr>
               <tr data-only="codeup"><td>Codeup 仓库 → 合并请求</td><td>标题 <code>[skip ci] fix: AWS Continuum &lt;issueId&gt;</code> 的 MR，分支 <code>continuum/&lt;issueId&gt;</code></td></tr>
               <tr data-only="codeup"><td>邮箱</td><td>每个 MR 一封 <code>[Continuum] PR created: &lt;仓库名&gt;</code>，正文含 MR 链接</td></tr>
+              <tr data-only="codecommit"><td>CodeCommit 控制台 → 存储库 → 该仓库 → 拉取请求</td><td>标题 <code>[skip ci] fix: AWS Continuum &lt;issueId&gt;</code> 的 PR，从分支 <code>continuum/&lt;issueId&gt;</code> 到登记的分支</td></tr>
+              <tr data-only="codecommit"><td>邮箱</td><td>每个 PR 一封 <code>[Continuum] PR created: &lt;仓库名&gt;</code>，正文含 PR 的控制台链接</td></tr>
               <tr><td>Continuum 控制台 → Code vulnerabilities → Issues</td><td>每个漏洞的名称、严重度、验证证据、修复说明；issue ID 与分支名一一对应</td></tr>
             </tbody>
           </table>
@@ -602,11 +648,19 @@ Check the scan results with scripts/status.sh in about 20 minutes.</code></pre><
 
         </div>
 
-        <h3>评审 <span data-only="gitee">PR</span><span data-only="codeup">MR</span> 时注意</h3>
+        <div data-only="codecommit">
+          <h3>PR 没有自动建出来时</h3>
+          <p>PR 通过 <a href="https://docs.aws.amazon.com/codecommit/latest/APIReference/API_CreatePullRequest.html" target="_blank" rel="noopener">CreatePullRequest</a> 创建。调用失败时分支仍会推送，你会收到 <code>[Continuum] Branch pushed, open PR manually: &lt;仓库名&gt;</code>，正文写明原因。这个分支的 PR 需要手动建：CodeCommit 控制台 → 该仓库 → <strong>拉取请求</strong> → <strong>创建拉取请求</strong>，目标是登记的分支，源是 <code>continuum/&lt;issueId&gt;</code>。也可以用命令：</p>
+          <div class="code"><pre><code>aws codecommit create-pull-request --region <span class="ph">us-east-1</span> \
+  --title "[skip ci] fix: AWS Continuum <span class="ph">&lt;issueId&gt;</span>" \
+  --targets repositoryName=<span class="ph">order-service</span>,sourceReference=continuum/<span class="ph">&lt;issueId&gt;</span>,destinationReference=<span class="ph">main</span></code></pre></div>
+        </div>
+
+        <h3>评审 <span data-only="gitee codecommit">PR</span><span data-only="codeup">MR</span> 时注意</h3>
         <ul>
           <li>补丁和回归测试都经 Continuum 验证，但仍需<strong>人工评审</strong>后再合并。</li>
-          <li>提交带 <code>[skip ci]</code>。<span data-only="gitee">认这个标记的 CI 不会运行，评审后请手动跑一次。</span><span data-only="codeup">云效 Flow 不认这个标记，请把 Flow 的触发分支限制为主分支（见常见问题）。</span></li>
-          <li>多个 <span data-only="gitee">PR</span><span data-only="codeup">MR</span> 改同一文件时，先合的会让后面的冲突，需逐个处理。</li>
+          <li>提交带 <code>[skip ci]</code>。<span data-only="gitee">认这个标记的 CI 不会运行，评审后请手动跑一次。</span><span data-only="codeup">云效 Flow 不认这个标记，请把 Flow 的触发分支限制为主分支（见常见问题）。</span><span data-only="codecommit">CodePipeline 和 EventBridge 规则不认这个标记。CodeCommit 源只监听主分支的流水线不会被触发，合并后再运行。</span></li>
+          <li>多个 <span data-only="gitee codecommit">PR</span><span data-only="codeup">MR</span> 改同一文件时，先合的会让后面的冲突，需逐个处理。</li>
         </ul>
         <div class="note ok"><strong>配置完成</strong>之后系统会按设定的频率自动拉取、扫描、回写。日常操作见下一节。</div>
       </section>
@@ -626,7 +680,8 @@ Check the scan results with scripts/status.sh in about 20 minutes.</code></pre><
               <tr><td>代码没变也强制扫</td><td>上面命令加 <code>--environment-variables-override name=FORCE_SCAN,value=1,type=PLAINTEXT</code></td></tr>
               <tr data-only="gitee"><td>换令牌</td><td><code>scripts/set-credentials.sh gitee &lt;用户名&gt;</code>，提示时粘贴新令牌，立即生效</td></tr>
               <tr data-only="codeup"><td>换令牌</td><td><code>scripts/set-credentials.sh codeup &lt;登录账号&gt;</code>，提示时粘贴新令牌，立即生效</td></tr>
-              <tr><td>某个仓库用单独账号</td><td><code>scripts/set-credentials.sh <span data-only="gitee">gitee</span><span data-only="codeup">codeup</span> &lt;用户名&gt; --repo &lt;仓库名&gt;</code></td></tr>
+              <tr data-only="gitee codeup"><td>某个仓库用单独账号</td><td><code>scripts/set-credentials.sh <span data-only="gitee">gitee</span><span data-only="codeup">codeup</span> &lt;用户名&gt; --repo &lt;仓库名&gt;</code></td></tr>
+              <tr data-only="codecommit"><td>不再使用某个仓库</td><td>删除桶里的 <code>meta/&lt;名称&gt;.json</code>，再去掉标签，角色就不能再访问它：<code>aws codecommit untag-resource --region &lt;region&gt; --resource-arn &lt;仓库 ARN&gt; --tag-keys continuum-connector</code></td></tr>
               <tr><td>查看已保存的凭证</td><td><code>scripts/set-credentials.sh --show</code>（令牌只显示后 4 位）</td></tr>
               <tr><td>通知同时发到群机器人</td><td><code>scripts/set-credentials.sh --webhook wecom '&lt;Webhook 地址&gt;'</code>（<code>dingtalk</code> / <code>feishu</code> 同理，<code>--webhook none</code> 关闭）</td></tr>
               <tr><td>暂停定时扫描</td><td><code>aws events disable-rule --name continuum-connector-repo-sync --region us-east-1</code></td></tr>
@@ -651,7 +706,7 @@ Check the scan results with scripts/status.sh in about 20 minutes.</code></pre><
         </div>
         <div class="note tip">
           <strong>扫描频率建议</strong>
-          Continuum 每次都是全量扫描，且不知道 <span data-only="gitee">PR</span><span data-only="codeup">MR</span> 是否已合并，没修的漏洞会以新的 issueId 再报一次，产生重复的分支。建议先处理完一轮，再开启或恢复定时扫描。
+          Continuum 每次都是全量扫描，且不知道 <span data-only="gitee codecommit">PR</span><span data-only="codeup">MR</span> 是否已合并，没修的漏洞会以新的 issueId 再报一次，产生重复的分支。建议先处理完一轮，再开启或恢复定时扫描。
         </div>
       </section>
 
@@ -683,6 +738,22 @@ aws logs tail /aws/codebuild/continuum-connector-patch-to-pr --since 2h --region
               <tr><td>push 报 <code>protected branch</code></td><td>分支保护规则覆盖了 <code>continuum/*</code>（如通配 <code>*</code>）</td><td>调整保护规则，允许开发者推送 <code>continuum/*</code></td></tr>
               <tr><td><code>continuum/*</code> 分支一推送就触发了 Flow 流水线</td><td>Flow 按分支触发，不认 <code>[skip ci]</code></td><td>流水线 → 触发设置 → 分支过滤只匹配 <code>master</code></td></tr>
               <tr><td>收到 <code>Branch pushed, open PR manually</code></td><td>创建 MR 的云效 OpenAPI 调用失败，原因见通知正文。<code>HTTP 401</code> / <code>403</code> 通常是令牌缺“合并请求：读写”权限</td><td>按第 1.4 步生成两项权限都有的令牌，执行 <code>scripts/set-credentials.sh codeup &lt;登录账号&gt;</code> 保存。已推送的分支按第 5 步手动建 MR</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 data-only="codecommit">CodeCommit 相关</h3>
+        <div class="table-wrap" data-only="codecommit">
+          <table>
+            <thead><tr><th>现象</th><th>原因</th><th>处理</th></tr></thead>
+            <tbody>
+              <tr><td><code>register-repo.sh</code> 报 <code>Cannot read CodeCommit repository</code></td><td>地址里的仓库名或 Region 不对；仓库在别的 AWS 账号；或你的身份没有 <code>codecommit:GetRepository</code> 权限</td><td>从控制台复制地址（克隆 HTTPS）。用同时拥有部署和仓库的那个账号的凭证运行脚本</td></tr>
+              <tr><td><code>register-repo.sh</code> 报 CodeCommit Region <code>is not supported</code></td><td>地址在中国区（<code>amazonaws.com.cn</code>）或 GovCloud。部署在 <code>aws</code> 分区，IAM 凭证不能跨分区使用</td><td>不支持</td></tr>
+              <tr><td><code>register-repo.sh</code> 报仓库 <code>belongs to deployment '…'</code></td><td>本账号的另一套部署已经给它打了标签</td><td>用那套部署。那套部署已经不在时，用 <code>aws codecommit untag-resource … --tag-keys continuum-connector</code> 去掉标签后重新登记</td></tr>
+              <tr><td><code>register-repo.sh</code> 报仓库 <code>has no branch yet</code></td><td>仓库是空的</td><td>先推入代码，再登记</td></tr>
+              <tr><td>通知里出现 <code>GetRepository failed … AccessDenied</code>，或 repo-sync clone 报 <code>403</code></td><td>标签 <code>continuum-connector</code> 被删除或改了值；或 stack 是在加入 CodeCommit 支持之前部署的</td><td>再执行一次 <code>scripts/register-repo.sh &lt;地址&gt;</code> 恢复标签。更新代码后执行 <code>scripts/deploy.sh params.env</code></td></tr>
+              <tr><td>收到 <code>Branch pushed, open PR manually</code></td><td><code>CreatePullRequest</code> 调用失败，原因见通知正文，例如服务配额或其他策略拒绝</td><td>已推送的分支按第 5 步手动建 PR</td></tr>
+              <tr><td><code>continuum/*</code> 分支一推送就触发了流水线</td><td>CodePipeline 触发器或 EventBridge 规则匹配所有分支，且不认 <code>[skip ci]</code></td><td>把触发器或规则限制为主分支</td></tr>
             </tbody>
           </table>
         </div>
@@ -733,6 +804,24 @@ aws s3 rm s3://$BUCKET/context/<span class="ph">continuum-demo</span>/ --recursi
           </ol>
         </div>
 
+        <div data-only="codecommit">
+          <h3>只清理 CodeCommit 测试内容（保留整套部署）</h3>
+          <ol class="steps">
+            <li>取消登记，定时拉取不再扫这个仓库：
+              <div class="code"><pre><code>BUCKET=$(aws cloudformation describe-stacks --stack-name continuum-connector --region us-east-1 \
+  --query "Stacks[0].Outputs[?OutputKey=='BucketName'].OutputValue" --output text)
+aws s3 rm s3://$BUCKET/meta/<span class="ph">order-service</span>.json --region us-east-1
+aws s3 rm s3://$BUCKET/code/<span class="ph">order-service</span>.zip  --region us-east-1
+aws s3 rm s3://$BUCKET/context/<span class="ph">order-service</span>/ --recursive --region us-east-1</code></pre></div>
+            </li>
+            <li>去掉标签，部署的角色就不能再访问这个仓库：
+              <div class="code"><pre><code>aws codecommit untag-resource --region <span class="ph">us-east-1</span> --tag-keys continuum-connector \
+  --resource-arn $(aws codecommit get-repository --region <span class="ph">us-east-1</span> --repository-name <span class="ph">order-service</span> --query repositoryMetadata.Arn --output text)</code></pre></div>
+            </li>
+            <li>在 CodeCommit 控制台关闭未合并的 PR，删除 <code>continuum/*</code> 分支。</li>
+          </ol>
+        </div>
+
         <h3>彻底卸载整套资源</h3>
         <div class="note danger">
           <strong>会删除扫描结果和补丁</strong>
@@ -749,8 +838,9 @@ aws cloudformation delete-stack --stack-name continuum-connector
 aws cloudformation wait stack-delete-complete --stack-name continuum-connector</code></pre></div>
         <ul>
           <li>S3 桶（以及 <code>EncryptionMode=SSE-KMS</code> 时的 KMS 密钥）设置了<strong>保留</strong>，stack 删除后仍在。确认不要了：S3 控制台 → 选中桶 → <strong>清空</strong>（含所有版本）→ <strong>删除</strong>。KMS 密钥在桶删除之后处理：KMS 控制台 → <strong>客户管理的密钥</strong> → 描述以 <code>continuum-connector</code> 开头的密钥 → <strong>计划密钥删除</strong>。</li>
-          <li>代码平台上已创建的分支和 <span data-only="gitee">PR</span><span data-only="codeup">MR</span> 不会被删除，需要时手动清理。</li>
-          <li>记得到代码平台删除不再使用的令牌。</li>
+          <li>代码平台上已创建的分支和 <span data-only="gitee codecommit">PR</span><span data-only="codeup">MR</span> 不会被删除，需要时手动清理。</li>
+          <li data-only="gitee codeup">记得到代码平台删除不再使用的令牌。</li>
+          <li data-only="codecommit">去掉 CodeCommit 仓库上的 <code>continuum-connector</code> 标签（见上文）。stack 删除后角色也没了，标签不再授予任何权限，但会挡住用另一个部署名重新登记这个仓库。</li>
         </ul>
       </section>
 
@@ -760,7 +850,7 @@ aws cloudformation wait stack-delete-complete --stack-name continuum-connector</
         <p>需要逐步控制或排查 <code>install.sh</code> 的某一步时：</p>
         <div class="code"><pre><code>cp params.example.env params.env          # 填 ExternalId（openssl rand -hex 16）、NotificationEmail
 scripts/deploy.sh params.env              # 1. 建资源并发布回写程序
-scripts/set-credentials.sh gitee &lt;用户名&gt;  # 2. 写凭证（Codeup：codeup &lt;登录账号&gt;）
+scripts/set-credentials.sh gitee &lt;用户名&gt;  # 2. 写凭证（Codeup：codeup &lt;登录账号&gt;；CodeCommit：跳过）
 uv run --with boto3 python scripts/setup_continuum.py --stack-name continuum-connector --region us-east-1   # 3. 建集成和环境
 # 4. 把输出的 environmentId 填入 params.env 的 EnvironmentId=
 scripts/deploy.sh params.env              # 5. 收紧扫描权限并启用定时拉取</code></pre></div>
@@ -821,7 +911,7 @@ scripts/deploy.sh params.env              # 5. 收紧扫描权限并启用定时
       document.querySelectorAll('[data-set-platform]').forEach(function (b) {
         b.addEventListener('click', function () { setPlatform(b.dataset.setPlatform); });
       });
-      var fromHash = /platform=(gitee|codeup)/.exec(location.search + location.hash);
+      var fromHash = /platform=(gitee|codeup|codecommit)/.exec(location.search + location.hash);
       setPlatform(fromHash ? fromHash[1] : (state.platform || 'gitee'));
 
       // checklist

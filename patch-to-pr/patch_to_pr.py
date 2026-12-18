@@ -86,7 +86,17 @@ def resolve_repo(patch_key, patch_text, metas):
     raise Stop(f"cannot determine repository for {patch_key}; candidates={sorted(metas)}")
 
 
+# CodeCommit needs no token: git signs each request with the CodeBuild role's credentials.
+CODECOMMIT_HELPER = "!aws codecommit credential-helper $@"
+
+
 def creds_for(secret, meta):
+    if meta["platform"].lower() == "codecommit":
+        try:
+            adapters.codecommit_location(meta["clone_url"])
+        except ValueError as e:
+            raise Stop(str(e))
+        return {"credential_helper": CODECOMMIT_HELPER}
     c = secret.get("repos", {}).get(meta["name"]) or secret.get("platforms", {}).get(meta["platform"]) \
         or secret.get("default")
     if not c or not c.get("token") or c["token"] == "REPLACE_ME":
@@ -95,6 +105,13 @@ def creds_for(secret, meta):
 
 
 def git_env(workdir, creds):
+    if creds.get("credential_helper"):
+        # GIT_CONFIG_* (git 2.31+) applies to every git command run with this env. The empty
+        # helper first clears any helper from the system or global config.
+        return dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_CONFIG_COUNT="3",
+                    GIT_CONFIG_KEY_0="credential.helper", GIT_CONFIG_VALUE_0="",
+                    GIT_CONFIG_KEY_1="credential.helper", GIT_CONFIG_VALUE_1=creds["credential_helper"],
+                    GIT_CONFIG_KEY_2="credential.UseHttpPath", GIT_CONFIG_VALUE_2="true")
     askpass = os.path.join(workdir, "askpass.sh")
     with open(askpass, "w") as f:
         f.write('#!/bin/sh\ncase "$1" in *sername*) echo "$GIT_USER";; *) echo "$GIT_PASS";; esac\n')

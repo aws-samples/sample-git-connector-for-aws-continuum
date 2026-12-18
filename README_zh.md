@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-让托管在 **Gitee** 或 **阿里云云效 Codeup** 上的代码使用 [AWS Continuum](https://aws.amazon.com/continuum/) 代码漏洞扫描，并把 Continuum 生成的补丁自动变成源平台上的分支和 PR/MR。
+让托管在 **Gitee**、**阿里云云效 Codeup** 或 **AWS CodeCommit** 上的代码使用 [AWS Continuum](https://aws.amazon.com/continuum/) 代码漏洞扫描，并把 Continuum 生成的补丁自动变成源平台上的分支和 PR/MR。
 
 Continuum 原生只支持 GitHub、GitLab 和 Amazon S3。本方案使用 **S3 集成**：定时拉取已登记的仓库，把有变化的代码上传到 S3 并发起扫描，再把投递回来的补丁写回源平台。
 
@@ -29,6 +29,7 @@ Continuum 原生只支持 GitHub、GitLab 和 Amazon S3。本方案使用 **S3 �
 |---|---|---|
 | `gitee` | 推分支并自动建 PR | `https://gitee.com/...`；私有化部署加 `--platform gitee --api-base https://<域名>/api/v5` |
 | `codeup` | 推分支并自动建 MR | `https://codeup.aliyun.com/...` 和 `https://<组织>-<地域>.devops.aliyuncs.com/codeup/...` |
+| `codecommit` | 推分支并自动建 PR。不用令牌，用 IAM 角色，见 [`DEPLOY_zh.html`](DEPLOY_zh.html) | `https://git-codecommit.<region>.amazonaws.com/v1/repos/<名称>` 或 `codecommit::<region>://<名称>`，部署所在账号的任意商业 Region |
 
 ## 快速开始
 
@@ -42,6 +43,14 @@ scripts/status.sh             # 约 20 分钟后查看结果
 ```
 
 `install.sh` 可以重复执行。构建需要访问私有依赖源时，首次安装加 `--allowed-domain <域名>`。
+
+使用 AWS CodeCommit 时：
+
+```bash
+scripts/install.sh --skip-credentials   # CodeCommit 不用令牌
+scripts/register-repo.sh https://git-codecommit.us-east-1.amazonaws.com/v1/repos/my-repo --scan-now
+scripts/status.sh
+```
 
 ## 凭证
 
@@ -97,6 +106,9 @@ Continuum 不直接连接代码平台，访问平台的是两个 CodeBuild 项�
 - Continuum 不跟踪这种方式建的 PR，没修复的漏洞在下次扫描时会以新 issue 再报一次。
 - 请保持 `EncryptionMode=SSE-S3`：桶用客户管理的 KMS 密钥加密时，Continuum 无法投递补丁。
 - 云效：云效 Flow 不认 `[skip ci]`，请把 Flow 的触发分支限制为主分支。
+- CodeCommit：CodePipeline 和 EventBridge 规则不认 `[skip ci]`。CodeCommit 源只监听一个分支的流水线不会被 `continuum/*` 分支触发；请检查匹配所有分支的规则。
+- CodeCommit：只支持部署所在 AWS 账号里的仓库。其他账号的仓库（需要去那个账号扮演角色）不支持；中国区（`amazonaws.com.cn`）和 GovCloud Region 也不支持：Continuum 只在 us-east-1 和 us-west-2，stack 在 `aws` 分区，而 IAM 凭证不能跨分区使用。`register-repo.sh` 会拒绝这类地址。
+- CodeCommit：一个仓库同一时间只能属于一个部署（标签 `continuum-connector` 只有一个值）。
 - 代码平台必须有公网地址，只能在内网访问的平台不支持。启用 IP 白名单的平台可以用，见“IP 白名单支持”。
 
 ## 费用

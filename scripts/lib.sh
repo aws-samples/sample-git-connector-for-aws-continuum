@@ -101,16 +101,47 @@ if c.get("token") and c["token"] != "REPLACE_ME":
   [ -n "$CRED_TOKEN" ]
 }
 
-# platform_from_url URL -> gitee | codeup | ""
+# platform_from_url URL -> gitee | codeup | codecommit | ""
 # Codeup has two domains: codeup.aliyun.com (classic) and
 # <org>-<region>.devops.aliyuncs.com/codeup/... (new Yunxiao, region-based).
+# CodeCommit: the HTTPS clone URL, or the git-remote-codecommit form codecommit::<region>://<name>.
 platform_from_url() {
   case "$1" in
     https://gitee.com/*) echo gitee ;;
     https://codeup.aliyun.com/*) echo codeup ;;
     https://*.devops.aliyuncs.com/codeup/*) echo codeup ;;
+    https://git-codecommit.*|codecommit:*) echo codecommit ;;
     *) echo "" ;;
   esac
+}
+
+# codecommit_clone_url URL -> https://git-codecommit.<region>.amazonaws.com/v1/repos/<name>
+# Accepts that HTTPS clone URL or codecommit::<region>://[<profile>@]<name> (git-remote-codecommit;
+# the profile is dropped: CodeBuild uses its own role). Dies for China and GovCloud Regions.
+codecommit_clone_url() {
+  local url="${1%/}" region name
+  url="${url%.git}"   # CodeCommit repository names cannot end in .git
+  case "$url" in
+    https://git-codecommit.*.amazonaws.com/v1/repos/*)
+      region="${url#https://git-codecommit.}"; region="${region%%.amazonaws.com/*}"
+      name="${url#*/v1/repos/}" ;;
+    https://git-codecommit.*.amazonaws.com.cn/*)
+      region="${url#https://git-codecommit.}"; region="${region%%.*}" ;;
+    codecommit::*://*)
+      region="${url#codecommit::}"; region="${region%%://*}"
+      name="${url#*://}"; name="${name#*@}" ;;
+    codecommit:*)
+      die "Put the Region in the URL: codecommit::<region>://<name>, or use the HTTPS clone URL" ;;
+    *)
+      die "Not a CodeCommit clone URL. Use https://git-codecommit.<region>.amazonaws.com/v1/repos/<name> (CodeCommit console → Clone URL → Clone HTTPS)" ;;
+  esac
+  case "$url:$region" in
+    *.amazonaws.com.cn/*|*:cn-*|*:us-gov-*)
+      die "CodeCommit in ${region:-a China Region} is not supported: this deployment runs in the aws partition (Continuum is only in us-east-1 / us-west-2), and its IAM roles cannot reach the aws-cn or aws-us-gov partition" ;;
+  esac
+  [[ "$region" =~ ^[a-z]{2}(-[a-z]+)+-[0-9]+$ ]] || die "Cannot read the Region from $1"
+  [[ "$name" =~ ^[A-Za-z0-9._-]{1,100}$ ]] || die "Invalid CodeCommit repository name '$name' in $1"
+  echo "https://git-codecommit.$region.amazonaws.com/v1/repos/$name"
 }
 
 # check_clone_url URL -> dies with a hint unless URL looks like an HTTPS clone URL.

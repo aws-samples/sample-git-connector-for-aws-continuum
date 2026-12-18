@@ -445,6 +445,28 @@ Resources:
                 Effect: Allow
                 Action: sns:Publish
                 Resource: !Ref NotificationTopic
+              # CodeCommit: only repositories that scripts/register-repo.sh tagged
+              # continuum-connector=<ProjectName>, in any Region of this account. A tag instead of
+              # a list of ARNs, so registering a repository needs no stack update.
+              - Sid: CodeCommitRegisteredRepositories
+                Effect: Allow
+                Action:
+                  - codecommit:GetRepository
+                  - codecommit:GitPull
+                  - codecommit:GitPush
+                  - codecommit:CreatePullRequest
+                Resource: !Sub "arn:${AWS::Partition}:codecommit:*:${AWS::AccountId}:*"
+                Condition: { StringEquals: { "aws:ResourceTag/continuum-connector": !Ref ProjectName } }
+              # Pushes may update only continuum/* branches: never the target branch, never tags.
+              # Null=false is required for a Deny on GitPush: part of a git push carries no
+              # reference, see "Limit pushes and merges to branches" in the CodeCommit guide.
+              - Sid: CodeCommitPushOnlyContinuumBranches
+                Effect: Deny
+                Action: codecommit:GitPush
+                Resource: "*"
+                Condition:
+                  StringNotLikeIfExists: { "codecommit:References": ["refs/heads/continuum/*"] }
+                  "Null": { "codecommit:References": "false" }
               # CodeBuild in a VPC: the documented service-role permissions. The Describe* and
               # network-interface actions below do not support resource-level permissions.
               - !If
@@ -652,6 +674,12 @@ Resources:
                 Effect: Allow
                 Action: sns:Publish
                 Resource: !Ref NotificationTopic
+              # CodeCommit: read-only, and only repositories tagged by scripts/register-repo.sh.
+              - Sid: CodeCommitPullRegisteredRepositories
+                Effect: Allow
+                Action: codecommit:GitPull
+                Resource: !Sub "arn:${AWS::Partition}:codecommit:*:${AWS::AccountId}:*"
+                Condition: { StringEquals: { "aws:ResourceTag/continuum-connector": !Ref ProjectName } }
               - Sid: TriggerScan
                 Effect: Allow
                 Action: continuum:CreateCodeScan

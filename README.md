@@ -2,7 +2,7 @@
 
 English | [中文](README_zh.md)
 
-Scan code hosted on **Gitee** or **Alibaba Cloud Yunxiao Codeup** with [AWS Continuum](https://aws.amazon.com/continuum/) code vulnerabilities, and turn the patches Continuum generates into branches and pull/merge requests on the source platform.
+Scan code hosted on **Gitee**, **Alibaba Cloud Yunxiao Codeup** or **AWS CodeCommit** with [AWS Continuum](https://aws.amazon.com/continuum/) code vulnerabilities, and turn the patches Continuum generates into branches and pull/merge requests on the source platform.
 
 Continuum integrates natively with GitHub, GitLab and Amazon S3. This sample uses the **S3 integration**: it pulls registered repositories on a schedule, uploads changed code to S3, starts a scan, and writes each delivered patch back to the source platform.
 
@@ -20,6 +20,7 @@ Continuum integrates natively with GitHub, GitLab and Amazon S3. This sample use
 |---|---|---|
 | `gitee` | Branch + pull request, opened automatically | `https://gitee.com/...`; private deployments: `--platform gitee --api-base https://<host>/api/v5` |
 | `codeup` | Branch + merge request, opened automatically | `https://codeup.aliyun.com/...` and `https://<org>-<region>.devops.aliyuncs.com/codeup/...` |
+| `codecommit` | Branch + pull request, opened automatically. No token: IAM roles, see [`DEPLOY.html`](DEPLOY.html) | `https://git-codecommit.<region>.amazonaws.com/v1/repos/<name>` or `codecommit::<region>://<name>`, any commercial Region of the deployment's account |
 
 ## Quick start
 
@@ -33,6 +34,14 @@ scripts/status.sh             # check results after about 20 minutes
 ```
 
 `install.sh` is safe to re-run. Add `--allowed-domain <domain>` on the first install if builds need a private package registry.
+
+For AWS CodeCommit:
+
+```bash
+scripts/install.sh --skip-credentials   # CodeCommit needs no token
+scripts/register-repo.sh https://git-codecommit.us-east-1.amazonaws.com/v1/repos/my-repo --scan-now
+scripts/status.sh
+```
 
 ## Credentials
 
@@ -88,6 +97,9 @@ Continuum never connects to the code platform; the two CodeBuild projects do. De
 - Continuum does not track PRs created this way, so an unfixed vulnerability is reported again with a new issue on the next scan.
 - Keep `EncryptionMode=SSE-S3`: Continuum cannot deliver patches to a bucket encrypted with a customer managed KMS key.
 - Codeup: Yunxiao Flow ignores `[skip ci]`, so limit Flow triggers to your main branch.
+- CodeCommit: CodePipeline and EventBridge rules ignore `[skip ci]`. A pipeline whose CodeCommit source watches one branch is not triggered by `continuum/*` branches; check rules that match every branch.
+- CodeCommit: only repositories in the deployment's own AWS account. Repositories in another account (which would need a role to assume there) and in China (`amazonaws.com.cn`) or GovCloud Regions are not supported: Continuum runs only in us-east-1 and us-west-2, so the stack is in the `aws` partition, and IAM credentials do not work across partitions. `register-repo.sh` refuses such URLs.
+- CodeCommit: a repository can belong to one deployment at a time (one `continuum-connector` tag value).
 - The code platform must have a public address; platforms reachable only from a private network are not supported. A platform behind an IP allowlist works, see "Code platforms with an IP allowlist".
 
 ## Cost
